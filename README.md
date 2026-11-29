@@ -5,7 +5,9 @@ ALIF AI is a responsive multi-model AI assistant built with Next.js App Router, 
 ## Features
 
 - Dark responsive dashboard and Bengali/English chat UI
+- Clickable Gemini, Grok, and OpenRouter cards that open chat with distinct provider artwork
 - Mobile-friendly navigation and chat controls with horizontally scrollable, color-styled code blocks
+- Copyable, touch-scrollable code blocks with isolated HTML previews that disable scripts and external requests
 - Server-side Gemini, xAI Grok, and OpenRouter chat adapters
 - Provider selection and server-sent event responses
 - OpenRouter-first default with automatic failover to configured Gemini/Grok providers
@@ -19,6 +21,7 @@ ALIF AI is a responsive multi-model AI assistant built with Next.js App Router, 
 - Tavily web search API route and plugin discovery registry
 - Server-side PDF, TXT, and DOCX text extraction (4 MB upload limit); extracted text can be saved and linked to a conversation
 - Bounded multi-step AI agent with validated JSON planning, explicit per-tool approval, calculator, web search, text summarization, and optional GitHub/Supabase/Gmail connectors
+- Agent results show the final answer and plan first, with tool logs available on demand
 - PostgreSQL-backed distributed rate limits when a database is configured
 - Zod request validation, API-key isolation, and security headers
 

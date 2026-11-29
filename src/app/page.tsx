@@ -12,9 +12,9 @@ const navigation = [
 ] as const;
 
 const providers = [
-  { name: "Gemini", description: "Google AI Studio", artwork: "gemini", icon: "gemini", tint: "text-sky-300" },
-  { name: "Grok", description: "xAI models", artwork: "grok", icon: "grok", tint: "text-fuchsia-200" },
-  { name: "OpenRouter", description: "One API. Many models.", artwork: "openrouter", icon: "openrouter", tint: "text-emerald-200" },
+  { id: "gemini", name: "Gemini", description: "Google AI Studio", artwork: "gemini", icon: "gemini", tint: "text-sky-300" },
+  { id: "grok", name: "Grok", description: "xAI models", artwork: "grok", icon: "grok", tint: "text-fuchsia-200" },
+  { id: "openrouter", name: "OpenRouter", description: "One API. Many models.", artwork: "openrouter", icon: "openrouter", tint: "text-emerald-200" },
 ] as const;
 
 type ArtworkVariant = "gemini" | "grok" | "openrouter" | "assistant" | "agent";
@@ -87,7 +87,7 @@ function CardArtwork({ variant }: { variant: ArtworkVariant }) {
 
 function ProviderCard({ provider }: { provider: (typeof providers)[number] }) {
   return (
-    <article className="group relative min-h-[220px] overflow-hidden rounded-[22px] border border-white/[.075] bg-[#0e1118] p-5 shadow-[0_16px_50px_rgba(0,0,0,.2)] transition duration-300 hover:-translate-y-1 hover:border-white/[.15] sm:min-h-[235px] sm:p-6">
+    <Link href={`/chat?provider=${provider.id}`} aria-label={`Use ${provider.name} in chat`} className="group relative block min-h-[220px] overflow-hidden rounded-[22px] border border-white/[.075] bg-[#0e1118] p-5 shadow-[0_16px_50px_rgba(0,0,0,.2)] transition duration-300 hover:-translate-y-1 hover:border-white/[.15] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300 sm:min-h-[235px] sm:p-6">
       <CardArtwork variant={provider.artwork} />
       <div className="absolute inset-0 bg-gradient-to-r from-[#0a0c11]/95 via-[#0a0c11]/75 to-[#0a0c11]/30" />
       <div className="absolute inset-0 bg-gradient-to-t from-[#090b10]/70 via-transparent to-[#090b10]/25" />
@@ -96,14 +96,18 @@ function ProviderCard({ provider }: { provider: (typeof providers)[number] }) {
           <div className="grid h-11 w-11 place-items-center rounded-2xl border border-white/10 bg-[#0a0c11]/70 shadow-lg backdrop-blur-sm">
             <BrandIcon kind={provider.icon} className={`h-6 w-6 ${provider.tint}`} />
           </div>
-          <span className="rounded-full border border-white/10 bg-[#080a0e]/65 px-3 py-1 text-[10px] font-medium tracking-wide text-slate-400 backdrop-blur-sm">SETUP REQUIRED</span>
+          <span className="rounded-full border border-white/10 bg-[#080a0e]/65 px-3 py-1 text-[10px] font-medium tracking-wide text-slate-400 backdrop-blur-sm">SELECT MODEL</span>
         </div>
         <div className="max-w-[72%]">
           <h2 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">{provider.name}</h2>
           <p className="mt-1 text-sm text-slate-400">{provider.description}</p>
+          <span className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-slate-200/90">
+            Open in chat
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4 transition-transform group-hover:translate-x-1"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </span>
         </div>
       </div>
-    </article>
+    </Link>
   );
 }
 
@@ -214,7 +218,7 @@ export default function Home() {
             <Link href="/settings" className="text-xs text-slate-500 transition hover:text-slate-200">Manage providers <span aria-hidden="true">→</span></Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
-            {providers.map((provider) => <ProviderCard key={provider.name} provider={provider} />)}
+            {providers.map((provider) => <ProviderCard key={provider.id} provider={provider} />)}
           </div>
         </section>
 

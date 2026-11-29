@@ -20,9 +20,14 @@ import {
 } from "@/lib/account-preferences";
 
 type ProviderStatus = { id: string; name: string; model: string; configured: boolean };
+type ProviderId = "gemini" | "grok" | "openrouter";
 type SessionStatus = { authenticated: boolean; databaseConfigured: boolean };
 type ChatAttachment = { name: string; text: string; fileId?: string };
 type IconName = "menu" | "plus" | "home" | "chat" | "history" | "agent" | "plugins" | "settings" | "paperclip" | "mic" | "send" | "stop" | "sparkles" | "code" | "lightbulb" | "globe" | "close" | "chevron";
+
+function isProviderId(value: string | null): value is ProviderId {
+  return value === "gemini" || value === "grok" || value === "openrouter";
+}
 
 const starterPrompts = [
   { icon: "lightbulb" as const, title: "Explain a tricky idea", prompt: "Explain a complex idea in simple terms with an example." },
@@ -62,10 +67,66 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" {...common}>{paths[name]}</svg>;
 }
 
+function getPlainText(children: ReactNode): string {
+  if (typeof children === "string" || typeof children === "number" || typeof children === "bigint") {
+    return String(children);
+  }
+  return Children.toArray(children).map((child) => {
+    if (typeof child === "string" || typeof child === "number" || typeof child === "bigint") return String(child);
+    return isValidElement<{ children?: ReactNode }>(child) ? getPlainText(child.props.children) : "";
+  }).join("");
+}
+
+function createSafeHtmlPreview(source: string): string {
+  const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'none\'; connect-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; font-src data:; media-src data: blob:; frame-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">';
+  const head = /<head(?:\s[^>]*)?>/i;
+  if (head.test(source)) return source.replace(head, (openingHead) => `${openingHead}${policy}`);
+  return `<!doctype html><html><head><meta charset="utf-8">${policy}</head><body>${source}</body></html>`;
+}
+
+function ProviderBackdrop({ provider }: { provider: ProviderId }) {
+  const glowId = `provider-glow-${provider}`;
+
+  return (
+    <div aria-hidden="true" className={`chat-provider-art chat-provider-art-${provider}`}>
+      <svg viewBox="0 0 640 440" className="chat-provider-scene">
+        <defs>
+          <radialGradient id={glowId}>
+            <stop offset="0" stopColor="currentColor" stopOpacity=".75" />
+            <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle cx="430" cy="210" r="205" fill={`url(#${glowId})`} />
+        {provider === "gemini" && <>
+          <ellipse cx="432" cy="212" rx="165" ry="64" transform="rotate(-25 432 212)" />
+          <ellipse cx="432" cy="212" rx="118" ry="47" transform="rotate(32 432 212)" />
+          <path d="M434 94c14 51 31 68 82 88-51 20-68 37-82 88-14-51-31-68-82-88 51-20 68-37 82-88Z" fill="currentColor" />
+        </>}
+        {provider === "grok" && <>
+          <circle cx="432" cy="208" r="89" />
+          <ellipse cx="432" cy="208" rx="164" ry="47" transform="rotate(-23 432 208)" />
+          <path d="M357 237c43-63 110-71 151-51M360 249c45 13 103 3 143-35" />
+        </>}
+        {provider === "openrouter" && <>
+          <path d="m334 119 98 57 99-69M334 119l43 135 154-78M377 254l154 62M432 176l99 140M531 107v209" />
+          <circle cx="334" cy="119" r="10" fill="currentColor" /><circle cx="432" cy="176" r="13" fill="currentColor" />
+          <circle cx="531" cy="107" r="8" fill="currentColor" /><circle cx="377" cy="254" r="9" fill="currentColor" />
+          <circle cx="531" cy="316" r="11" fill="currentColor" />
+        </>}
+      </svg>
+      <svg viewBox="0 0 32 32" className="chat-provider-watermark">
+        {provider === "gemini" && <path d="M16 3.5c1.7 6.1 4.1 8.5 12.5 12.5C20.1 20 17.7 22.4 16 28.5 14.3 22.4 11.9 20 3.5 16 11.9 12 14.3 9.6 16 3.5Z" fill="currentColor" />}
+        {provider === "grok" && <path d="m7 7 18 18M25 7 7 25M21.5 7H25v3.5M7 21.5V25h3.5M10.5 7H7v3.5M25 21.5V25h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+        {provider === "openrouter" && <><circle cx="10" cy="10" r="4" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="22" cy="22" r="4" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M13 13c4.5 0 6 1.5 6 6M19 13h5v-5M13 19H8v5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></>}
+      </svg>
+    </div>
+  );
+}
+
 export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
-  const [provider, setProvider] = useState("openrouter");
+  const [provider, setProvider] = useState<ProviderId>("openrouter");
   const [language, setLanguage] = useState(defaultAccountPreferences.language);
   const [autoRead, setAutoRead] = useState(defaultAccountPreferences.autoRead);
   const [attachment, setAttachment] = useState<ChatAttachment | null>(null);
@@ -74,11 +135,46 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [previewedHtml, setPreviewedHtml] = useState<string | null>(null);
+  const providerSelectionRef = useRef<ProviderId | null>(null);
+  const requestedProviderRef = useRef<ProviderId | null>(null);
+  const querySyncStartedRef = useRef(false);
   const controller = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const conversationId = useRef<string | null>(null);
+  const changeProvider = useCallback(async (value: string, fromQuery = false) => {
+    if (!isProviderId(value)) return;
+    providerSelectionRef.current = value;
+    if (!fromQuery) {
+      requestedProviderRef.current = null;
+      const query = new URLSearchParams(window.location.search);
+      query.set("provider", value);
+      window.history.replaceState(null, "", `${window.location.pathname}?${query.toString()}`);
+    }
+    const updated = {
+      ...readLocalAccountPreferences(),
+      preferredProvider: value,
+    };
+    setProvider(value);
+    saveLocalAccountPreferences(updated);
+    if (session.authenticated && session.databaseConfigured) {
+      try {
+        const response = await fetch("/api/preferences", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(updated),
+        });
+        if (!response.ok) {
+          const data = await response.json();
+          setNotice(data.error ?? "Could not sync provider preference.");
+        }
+      } catch {
+        setNotice("Provider preference saved locally; account sync failed.");
+      }
+    }
+  }, [session.authenticated, session.databaseConfigured]);
   const markdownComponents = {
     pre: ({ children }: { children?: ReactNode }) => {
       const codeElement = Children.toArray(children).find(isValidElement);
@@ -86,17 +182,22 @@ export default function ChatPage() {
         ? codeElement.props
         : undefined;
       const language = codeProps?.className?.match(/language-([\w+#.-]+)/)?.[1] ?? "code";
-      const codeText = codeProps?.children
-        ? String(codeProps.children).replace(/\n$/, "")
-        : "";
+      const codeText = getPlainText(codeProps?.children ?? children).replace(/\n$/, "");
+      const isHtml = ["html", "htm", "xhtml"].includes(language.toLowerCase());
+      const isPreviewing = isHtml && previewedHtml === codeText;
 
       return (
         <div className="my-4 min-w-0 overflow-hidden rounded-xl border border-cyan-300/20 bg-[#081725] shadow-lg shadow-black/20">
-          <div className="flex items-center justify-between border-b border-cyan-200/10 bg-[#10263a] px-3 py-2">
+          <div className="flex items-center justify-between gap-3 border-b border-cyan-200/10 bg-[#10263a] px-3 py-2">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-cyan-200">{language}</span>
-            <button onClick={() => void copyMessage(codeText)} className="rounded-md px-2 py-1 text-xs text-slate-300 hover:bg-white/10 hover:text-white">Copy code</button>
+            <div className="flex items-center gap-1">
+              {isHtml && <button type="button" aria-pressed={isPreviewing} onClick={() => setPreviewedHtml(isPreviewing ? null : codeText)} className="rounded-md px-2 py-1 text-xs text-slate-300 hover:bg-white/10 hover:text-white">{isPreviewing ? "Show code" : "Preview"}</button>}
+              <button type="button" onClick={() => void copyMessage(codeText)} className="rounded-md px-2 py-1 text-xs text-slate-300 hover:bg-white/10 hover:text-white">Copy code</button>
+            </div>
           </div>
-          <pre className="max-w-full overflow-x-auto p-4 text-[13px] leading-6 text-cyan-100">{children}</pre>
+          {isPreviewing
+            ? <iframe title="HTML code preview; scripts and external requests are disabled" sandbox="" srcDoc={createSafeHtmlPreview(codeText)} className="h-72 w-full bg-white" />
+            : <pre tabIndex={0} aria-label={`${language} code; scroll to view all code`} className="chat-code-scroll max-w-full p-4 text-[13px] leading-6 text-cyan-100">{children}</pre>}
         </div>
       );
     },
@@ -117,10 +218,15 @@ export default function ChatPage() {
 
   useEffect(() => {
     let active = true;
+    const requestedProvider = new URLSearchParams(window.location.search).get("provider");
+    if (isProviderId(requestedProvider)) {
+      providerSelectionRef.current = requestedProvider;
+      requestedProviderRef.current = requestedProvider;
+    }
     Promise.resolve().then(() => {
       if (!active) return;
       const localPreferences = readLocalAccountPreferences();
-      setProvider(localPreferences.preferredProvider);
+      setProvider(providerSelectionRef.current ?? localPreferences.preferredProvider);
       setLanguage(localPreferences.language);
       setAutoRead(localPreferences.autoRead);
     });
@@ -156,10 +262,14 @@ export default function ChatPage() {
     }).then((preferenceStatus) => {
       if (!active) return;
       if (preferenceStatus.synced) {
-        setProvider(preferenceStatus.preferences.preferredProvider);
+        const preferences = {
+          ...preferenceStatus.preferences,
+          preferredProvider: providerSelectionRef.current ?? preferenceStatus.preferences.preferredProvider,
+        };
+        setProvider(preferences.preferredProvider);
         setLanguage(preferenceStatus.preferences.language);
         setAutoRead(preferenceStatus.preferences.autoRead);
-        saveLocalAccountPreferences(preferenceStatus.preferences);
+        saveLocalAccountPreferences(preferences);
       }
     }).catch(() => {
       if (active) setNotice("Using browser-saved preferences; account preferences could not be loaded.");
@@ -167,6 +277,13 @@ export default function ChatPage() {
 
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    const requestedProvider = requestedProviderRef.current;
+    if (!requestedProvider || querySyncStartedRef.current || !session.authenticated || !session.databaseConfigured) return;
+    querySyncStartedRef.current = true;
+    void changeProvider(requestedProvider, true);
+  }, [changeProvider, provider, session.authenticated, session.databaseConfigured]);
 
   useEffect(() => {
     const endElement = endRef.current;
@@ -322,10 +439,27 @@ export default function ChatPage() {
   async function copyMessage(content: string) {
     try {
       await navigator.clipboard.writeText(content);
-      setNotice("Message copied.");
     } catch {
-      setNotice("Clipboard access is unavailable in this browser.");
+      const textArea = document.createElement("textarea");
+      textArea.value = content;
+      textArea.readOnly = true;
+      textArea.style.position = "fixed";
+      textArea.style.opacity = "0";
+      try {
+        document.body.appendChild(textArea);
+        textArea.select();
+        if (!document.execCommand("copy")) {
+          setNotice("Clipboard access is unavailable in this browser.");
+          return;
+        }
+      } catch {
+        setNotice("Clipboard access is unavailable in this browser.");
+        return;
+      } finally {
+        textArea.remove();
+      }
     }
+    setNotice("Copied to clipboard.");
   }
 
   function startVoiceInput() {
@@ -421,31 +555,6 @@ export default function ChatPage() {
     }
   }
 
-  async function changeProvider(value: string) {
-    if (!["gemini", "grok", "openrouter"].includes(value)) return;
-    const updated = {
-      ...readLocalAccountPreferences(),
-      preferredProvider: value as "gemini" | "grok" | "openrouter",
-    };
-    setProvider(updated.preferredProvider);
-    saveLocalAccountPreferences(updated);
-    if (session.authenticated && session.databaseConfigured) {
-      try {
-        const response = await fetch("/api/preferences", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(updated),
-        });
-        if (!response.ok) {
-          const data = await response.json();
-          setNotice(data.error ?? "Could not sync provider preference.");
-        }
-      } catch {
-        setNotice("Provider preference saved locally; account sync failed.");
-      }
-    }
-  }
-
   const navigationItems: { label: string; href: string; icon: IconName }[] = [
     { label: "Home", href: "/", icon: "home" },
     { label: "AI chat", href: "/chat", icon: "chat" },
@@ -456,10 +565,11 @@ export default function ChatPage() {
   ];
 
   return (
-    <main className="alif-chat-shell min-h-[100dvh] text-white">
+    <main className={`alif-chat-shell chat-theme-${provider} min-h-[100dvh] text-white`}>
       <div aria-hidden="true" className="chat-ambient">
         <span className="chat-ambient-orb chat-ambient-orb-one" />
         <span className="chat-ambient-orb chat-ambient-orb-two" />
+        <ProviderBackdrop provider={provider} />
       </div>
 
       {sidebarOpen && <button aria-label="Close navigation" className="chat-sidebar-backdrop lg:hidden" onClick={() => setSidebarOpen(false)} />}
@@ -520,7 +630,11 @@ export default function ChatPage() {
               <select aria-label="AI provider" value={provider} onChange={(event) => void changeProvider(event.target.value)}>
                 {providers.length
                   ? providers.map((item) => <option key={item.id} value={item.id}>{item.name}{item.configured ? "" : " — not configured"}</option>)
-                  : <option value="openrouter">OpenRouter</option>}
+                  : <>
+                    <option value="gemini">Google Gemini</option>
+                    <option value="grok">xAI Grok</option>
+                    <option value="openrouter">OpenRouter</option>
+                  </>}
               </select>
               <span aria-hidden="true" className="text-slate-500">⌄</span>
             </label>
