@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
+import { Children, isValidElement, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -22,6 +22,45 @@ import {
 type ProviderStatus = { id: string; name: string; model: string; configured: boolean };
 type SessionStatus = { authenticated: boolean; databaseConfigured: boolean };
 type ChatAttachment = { name: string; text: string; fileId?: string };
+type IconName = "menu" | "plus" | "home" | "chat" | "history" | "agent" | "plugins" | "settings" | "paperclip" | "mic" | "send" | "stop" | "sparkles" | "code" | "lightbulb" | "globe" | "close" | "chevron";
+
+const starterPrompts = [
+  { icon: "lightbulb" as const, title: "Explain a tricky idea", prompt: "Explain a complex idea in simple terms with an example." },
+  { icon: "code" as const, title: "Help me write code", prompt: "Help me write a clean, well-structured function for " },
+  { icon: "sparkles" as const, title: "Brainstorm something new", prompt: "Help me brainstorm creative ideas for " },
+  { icon: "globe" as const, title: "Explore a topic", prompt: "Give me a balanced overview of " },
+];
+
+function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  const common = {
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+  const paths: Record<IconName, ReactNode> = {
+    menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
+    plus: <><path d="M12 5v14M5 12h14" /></>,
+    home: <><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9M9 20v-6h6v6" /></>,
+    chat: <><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.5-.7L4 20l1.2-3.5A7.2 7.2 0 0 1 4 12c0-4.1 3.6-7.5 8-7.5s8 3.1 8 7Z" /></>,
+    history: <><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></>,
+    agent: <><path d="M12 3 4.5 7v5c0 4.2 3.2 7.5 7.5 9 4.3-1.5 7.5-4.8 7.5-9V7L12 3Z" /><path d="m9 12 2 2 4-4" /></>,
+    plugins: <><path d="M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Z" /><path d="M9 13h6" /></>,
+    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.1 1.9-1.8 3.1-2.2-.5a8 8 0 0 1-1.7 1L14.5 23h-5l-.4-2.4a8 8 0 0 1-1.7-1l-2.2.5-1.8-3.1 1.1-1.9A8 8 0 0 1 4.4 13l-2-1v-3l2-1a8 8 0 0 1 .1-1.1l-1.1-1.9 1.8-3.1 2.2.5a8 8 0 0 1 1.7-1L9.5 0h5l.4 2.4a8 8 0 0 1 1.7 1l2.2-.5 1.8 3.1-1.1 1.9a8 8 0 0 1 .1 1.1l2 1v3l-2 1a8 8 0 0 1-.2 1Z" transform="translate(1 1) scale(.9)" /></>,
+    paperclip: <><path d="m8 12.5 6.8-6.8a3.5 3.5 0 0 1 5 5l-8.5 8.5a5 5 0 0 1-7.1-7.1l8.4-8.4" /></>,
+    mic: <><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" /></>,
+    send: <><path d="m21 3-7.5 18-3.8-7.7L2 9.5 21 3Z" /><path d="M9.7 13.3 14 9" /></>,
+    stop: <><rect x="5" y="5" width="14" height="14" rx="3" /></>,
+    sparkles: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z" /><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14ZM5 3l.7 1.8L7.5 5.5l-1.8.7L5 8l-.7-1.8-1.8-.7 1.8-.7L5 3Z" /></>,
+    code: <><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" /></>,
+    lightbulb: <><path d="M9 18h6M10 22h4M8 14a6 6 0 1 1 8 0c-.8.7-1 1.2-1 2H9c0-.8-.2-1.3-1-2Z" /></>,
+    globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
+    close: <><path d="m6 6 12 12M18 6 6 18" /></>,
+    chevron: <><path d="m9 18 6-6-6-6" /></>,
+  };
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" {...common}>{paths[name]}</svg>;
+}
 
 export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -34,9 +73,11 @@ export default function ChatPage() {
   const [session, setSession] = useState<SessionStatus>({ authenticated: false, databaseConfigured: false });
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const conversationId = useRef<string | null>(null);
   const markdownComponents = {
     pre: ({ children }: { children?: ReactNode }) => {
@@ -129,7 +170,11 @@ export default function ChatPage() {
 
   useEffect(() => {
     const endElement = endRef.current;
-    if (endElement) endElement.scrollIntoView({ behavior: "smooth" });
+    if (endElement) {
+      endElement.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
+    }
   }, [messages, loading]);
 
   async function persistConversation(updatedMessages: ChatMessage[]) {
@@ -327,14 +372,31 @@ export default function ChatPage() {
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }
 
-  function newChat() {
-    stopVoice();
+  const newChat = useCallback(() => {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    controller.current?.abort();
     conversationId.current = null;
     setAttachment(null);
+    setInput("");
     setActiveConversationId("");
     setMessages([]);
     setNotice("");
-  }
+  }, []);
+
+  useEffect(() => {
+    function handleChatShortcuts(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        newChat();
+        setSidebarOpen(false);
+      } else if (event.key === "Escape") {
+        setSidebarOpen(false);
+      }
+    }
+
+    window.addEventListener("keydown", handleChatShortcuts);
+    return () => window.removeEventListener("keydown", handleChatShortcuts);
+  }, [newChat]);
 
   async function attachFile(file: File) {
     if (file.size > 4 * 1024 * 1024) {
@@ -384,51 +446,152 @@ export default function ChatPage() {
     }
   }
 
+  const navigationItems: { label: string; href: string; icon: IconName }[] = [
+    { label: "Home", href: "/", icon: "home" },
+    { label: "AI chat", href: "/chat", icon: "chat" },
+    { label: "Chat history", href: "/history", icon: "history" },
+    { label: "Agent workspace", href: "/agent", icon: "agent" },
+    { label: "Plugins", href: "/plugins", icon: "plugins" },
+    { label: "Settings", href: "/settings", icon: "settings" },
+  ];
+
   return (
-    <main className="min-h-[100dvh] bg-[#08111f] text-white">
-      <header className="flex flex-col gap-3 border-b border-white/8 px-3 py-3 sm:h-16 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-0 lg:px-8">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 font-bold">A</Link>
-          <div><b>ALIF AI</b><p className="text-xs text-slate-400">AI Chat</p></div>
+    <main className="alif-chat-shell min-h-[100dvh] text-white">
+      <div aria-hidden="true" className="chat-ambient">
+        <span className="chat-ambient-orb chat-ambient-orb-one" />
+        <span className="chat-ambient-orb chat-ambient-orb-two" />
+      </div>
+
+      {sidebarOpen && <button aria-label="Close navigation" className="chat-sidebar-backdrop lg:hidden" onClick={() => setSidebarOpen(false)} />}
+      <aside id="chat-navigation" className={`chat-sidebar ${sidebarOpen ? "chat-sidebar-open" : ""}`}>
+        <div className="flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-3" onClick={() => setSidebarOpen(false)}>
+            <span className="chat-brand-mark"><Icon name="sparkles" size={20} /></span>
+            <span><b className="block text-[15px] tracking-wide">ALIF AI</b><span className="text-[11px] text-slate-500">Your AI workspace</span></span>
+          </Link>
+          <button aria-label="Close navigation" className="chat-icon-button lg:hidden" onClick={() => setSidebarOpen(false)}><Icon name="close" /></button>
         </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
-          <Link href="/history" className="rounded-lg border border-white/10 px-2.5 py-2 text-xs sm:px-3 sm:text-sm">History</Link>
-          {!session.authenticated && <Link href="/login" className="rounded-lg border border-white/10 px-2.5 py-2 text-xs sm:px-3 sm:text-sm">Sign in</Link>}
-          <button onClick={newChat} className="rounded-lg border border-white/10 px-2.5 py-2 text-xs sm:px-3 sm:text-sm">New chat</button>
-          <select aria-label="AI provider" value={provider} onChange={(event) => void changeProvider(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#101d31] px-2 py-2 text-xs outline-none sm:max-w-44 sm:flex-none sm:px-3 sm:text-sm">
-            {providers.map((item) => <option key={item.id} value={item.id}>{item.name}{item.configured ? "" : " — not configured"}</option>)}
-          </select>
+
+        <button className="chat-new-button" onClick={() => { newChat(); setSidebarOpen(false); }}>
+          <Icon name="plus" size={17} /><span>New chat</span><kbd>⌘ / Ctrl K</kbd>
+        </button>
+
+        <p className="chat-nav-label">WORKSPACE</p>
+        <nav className="chat-nav-list" aria-label="Main navigation">
+          {navigationItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={item.href === "/chat" ? "page" : undefined}
+              onClick={() => setSidebarOpen(false)}
+              className={`chat-nav-link ${item.href === "/chat" ? "chat-nav-link-active" : ""}`}
+            >
+              <Icon name={item.icon} size={17} /><span>{item.label}</span>
+              {item.href === "/chat" && <span className="chat-nav-indicator" />}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="mt-auto">
+          <div className="chat-sidebar-tip">
+            <span className="mb-2 inline-flex items-center gap-2 text-xs font-medium text-slate-200"><Icon name="sparkles" size={15} /> Built for ideas</span>
+            <p className="text-[11px] leading-5 text-slate-500">Ask, explore, and create with your choice of AI model.</p>
+          </div>
+          <Link href={session.authenticated ? "/settings" : "/login"} className="chat-account-link">
+            <span className="chat-account-avatar">{session.authenticated ? "U" : "?"}</span>
+            <span className="min-w-0 flex-1 truncate text-sm">{session.authenticated ? "Your account" : "Sign in to sync chats"}</span>
+            <Icon name="chevron" size={16} />
+          </Link>
         </div>
-      </header>
-      <section className="mx-auto flex h-[calc(100dvh-120px)] min-h-60 max-w-4xl flex-col px-3 sm:h-[calc(100dvh-64px)] sm:px-4">
-        <div className="min-h-0 flex-1 overflow-y-auto py-5 sm:py-8">
-          {messages.length === 0 && <div className="mx-auto mt-24 max-w-lg text-center"><div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-blue-500 to-violet-600 text-2xl font-bold">A</div><h1 className="text-2xl font-bold">How can I help you?</h1><p className="mt-2 text-sm text-slate-400">Ask in Bengali or English.</p></div>}
-          {messages.map((message, index) => (
-            <div key={`${index}-${message.role}`} className={`mb-5 flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-              <div className={`min-w-0 max-w-[95%] rounded-2xl px-3 py-3 text-sm leading-7 sm:max-w-[85%] sm:px-4 ${message.role === "user" ? "break-words bg-blue-600" : "overflow-hidden border border-white/8 bg-[#101d31]"}`}>
-                {message.role === "assistant" ? <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{message.content}</ReactMarkdown> : message.content}
-                {message.role === "assistant" && message.content && <div className="mt-2 flex gap-3 text-xs text-slate-400">
-                  <button onClick={() => void copyMessage(message.content)} className="hover:text-white">Copy</button>
-                  <button onClick={() => speakMessage(message.content)} className="hover:text-white">Read aloud</button>
-                  <button onClick={stopVoice} className="hover:text-white">Stop voice</button>
-                </div>}
+      </aside>
+
+      <div className="chat-main">
+        <header className="chat-topbar">
+          <div className="flex min-w-0 items-center gap-3">
+            <button aria-label="Open navigation" aria-expanded={sidebarOpen} aria-controls="chat-navigation" className="chat-icon-button lg:hidden" onClick={() => setSidebarOpen(true)}><Icon name="menu" /></button>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-slate-100">{messages.length ? "Conversation" : "New conversation"}</p>
+              <p className="text-[11px] text-slate-500">ALIF AI assistant</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <label className="chat-model-picker">
+              <span className={`chat-provider-dot ${providers.find((item) => item.id === provider)?.configured ? "chat-provider-ready" : ""}`} />
+              <select aria-label="AI provider" value={provider} onChange={(event) => void changeProvider(event.target.value)}>
+                {providers.length
+                  ? providers.map((item) => <option key={item.id} value={item.id}>{item.name}{item.configured ? "" : " — not configured"}</option>)
+                  : <option value="openrouter">OpenRouter</option>}
+              </select>
+              <span aria-hidden="true" className="text-slate-500">⌄</span>
+            </label>
+            <button aria-label="Start a new chat" title="New chat" className="chat-icon-button" onClick={newChat}><Icon name="plus" /></button>
+          </div>
+        </header>
+
+        <section className="chat-conversation">
+          <div className="chat-message-list">
+            {messages.length === 0 ? (
+              <div className="chat-welcome">
+                <div className="chat-welcome-mark"><Icon name="sparkles" size={26} /></div>
+                <p className="chat-eyebrow">YOUR AI, YOUR WAY</p>
+                <h1>What can I help you<br className="hidden sm:block" /> <span>think through?</span></h1>
+                <p className="chat-welcome-copy">Ask a question, explore an idea, or start building something new.</p>
+                <div className="chat-prompt-grid">
+                  {starterPrompts.map((prompt) => (
+                    <button key={prompt.title} onClick={() => { setInput(prompt.prompt); composerRef.current?.focus(); }} className="chat-prompt-card">
+                      <span className="chat-prompt-icon"><Icon name={prompt.icon} size={17} /></span>
+                      <span className="min-w-0 flex-1 text-left"><b>{prompt.title}</b><small>{prompt.prompt}</small></span>
+                      <Icon name="chevron" size={15} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : messages.map((message, index) => (
+              <article key={`${index}-${message.role}`} className={`chat-message-row message-enter ${message.role === "user" ? "chat-message-user" : "chat-message-assistant"}`}>
+                {message.role === "assistant" && (
+                  <div className="chat-assistant-mark"><Icon name="sparkles" size={15} /></div>
+                )}
+                <div className={`chat-message-content ${message.role === "user" ? "chat-user-bubble" : ""}`}>
+                  {message.role === "assistant" && <p className="chat-message-author">ALIF AI <span>·</span> {providers.find((item) => item.id === provider)?.name ?? "Assistant"}</p>}
+                  {message.role === "assistant" && loading && !message.content
+                    ? <div className="chat-typing" role="status" aria-label="ALIF AI is thinking"><span /><span /><span /></div>
+                    : message.role === "assistant"
+                      ? <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{message.content}</ReactMarkdown>
+                      : <p className="whitespace-pre-wrap break-words">{message.content}</p>}
+                  {message.role === "assistant" && message.content && <div className="chat-message-actions">
+                    <button onClick={() => void copyMessage(message.content)}>Copy</button>
+                    <button onClick={() => speakMessage(message.content)}>Read aloud</button>
+                    <button onClick={stopVoice}>Stop voice</button>
+                  </div>}
+                </div>
+              </article>
+            ))}
+            <div ref={endRef} />
+          </div>
+
+          <div className="chat-composer-area">
+            {notice && <p role="status" className="chat-notice">{notice}</p>}
+            {attachment && <div className="chat-attachment-chip"><Icon name="paperclip" size={15} /><span className="min-w-0 flex-1 truncate">{attachment.name}<small>Ready to include in your next message</small></span><button onClick={() => setAttachment(null)} aria-label="Remove attached document"><Icon name="close" size={16} /></button></div>}
+            <input ref={fileInput} type="file" accept=".pdf,.txt,.docx" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void attachFile(file); event.target.value = ""; }} />
+            <div className="chat-composer">
+              <textarea ref={composerRef} aria-label="Message ALIF AI" rows={1} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Message ALIF AI..." className="chat-composer-input" />
+              <div className="chat-composer-toolbar">
+                <div className="flex items-center gap-1">
+                  <button onClick={() => fileInput.current?.click()} aria-label="Attach PDF, TXT, or DOCX" title="Attach a file" className="chat-tool-button"><Icon name="paperclip" size={18} /><span className="hidden sm:inline">Attach</span></button>
+                  <button onClick={startVoiceInput} aria-label="Voice input" title="Voice input" className="chat-tool-button"><Icon name="mic" size={18} /><span className="hidden sm:inline">Voice</span></button>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="hidden text-[10px] text-slate-600 sm:inline">Enter to send · Shift + Enter for a new line</span>
+                  {loading
+                    ? <button onClick={() => controller.current?.abort()} aria-label="Stop generating" className="chat-send-button chat-stop-button"><Icon name="stop" size={17} /><span className="hidden sm:inline">Stop</span></button>
+                    : <button onClick={() => void send()} disabled={!input.trim() && !attachment} aria-label="Send message" className="chat-send-button"><Icon name="send" size={17} /><span className="hidden sm:inline">Send</span></button>}
+                </div>
               </div>
             </div>
-          ))}
-          <div ref={endRef} />
-        </div>
-        <div className="shrink-0 pb-3 sm:pb-5">
-          {notice && <p role="status" className="mb-2 text-xs text-slate-400">{notice}</p>}
-          {attachment && <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-violet-400/20 bg-violet-400/5 px-3 py-2 text-xs text-violet-100"><span className="min-w-0 truncate">Attached: {attachment.name} · text included with your next message</span><button onClick={() => setAttachment(null)} aria-label="Remove attached document" className="shrink-0">Remove</button></div>}
-          <input ref={fileInput} type="file" accept=".pdf,.txt,.docx" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void attachFile(file); event.target.value = ""; }} />
-          <div className="flex items-end gap-1.5 rounded-2xl border border-white/10 bg-[#101d31] p-1.5 sm:gap-2 sm:p-2">
-            <textarea aria-label="Message ALIF AI" rows={1} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder="Message ALIF AI..." className="max-h-32 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-3 text-base outline-none sm:px-3 sm:text-sm" />
-            <button onClick={() => fileInput.current?.click()} aria-label="Attach PDF, TXT, or DOCX" title="Attach PDF, TXT, or DOCX" className="h-11 w-10 shrink-0 rounded-xl border border-white/10 px-2 text-slate-300 sm:w-auto sm:px-3"><span className="sm:hidden">+</span><span className="hidden sm:inline">Attach</span></button>
-            <button onClick={startVoiceInput} aria-label="Voice input" title="Voice input" className="h-11 w-10 shrink-0 rounded-xl border border-white/10 px-2 text-slate-300 sm:w-auto sm:px-3">Mic</button>
-            {loading ? <button onClick={() => controller.current?.abort()} className="h-11 shrink-0 rounded-xl bg-red-500/20 px-3 text-red-300 sm:px-4"><span className="sm:hidden">■</span><span className="hidden sm:inline">Stop</span></button> : <button onClick={() => void send()} className="h-11 shrink-0 rounded-xl bg-blue-600 px-3 font-semibold hover:bg-blue-500 sm:px-5"><span className="sm:hidden">➤</span><span className="hidden sm:inline">Send</span></button>}
+            <p className="chat-disclaimer">ALIF AI can make mistakes. Check important information.</p>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }
