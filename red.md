@@ -31,7 +31,7 @@
 - [x] ব্যবহারকারীর local preview feedback নেওয়া
 - [x] ব্যবহারকারীর design confirmation অনুযায়ী homepage-এ provider, assistant ও agent artwork যোগ
 - [x] অনুমতি পাওয়ার পর final UI changes commit/push করার নির্দেশনা পাওয়া
-- [ ] commit/push সম্পন্ন করে worktree clean নিশ্চিত করা
+- [x] commit/push সম্পন্ন করে worktree clean নিশ্চিত করা
 
 ## Homepage design update — 29-11-26
 
