@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { readLocalAccountPreferences } from "@/lib/account-preferences";
 
@@ -116,6 +116,8 @@ export default function AgentPage() {
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
   const [language, setLanguage] = useState<"en" | "bn">("en");
+  const runRef = useRef<(objectiveOverride?: string) => Promise<void>>(async () => undefined);
+  const dashboardObjectiveHandled = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -149,12 +151,14 @@ export default function AgentPage() {
       : [...current, tool]);
   }
 
-  async function run() {
+  async function run(objectiveOverride?: string) {
+    const requestObjective = (objectiveOverride ?? objective).trim();
+    if (requestObjective.length < 3 || loading) return;
     setLoading(true);
     setResult(null);
     setNotice("");
     try {
-      const response = await fetch("/api/agent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ objective, approvedTools, language }) });
+      const response = await fetch("/api/agent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ objective: requestObjective, approvedTools, language }) });
       const data: unknown = await response.json();
       if (!response.ok) {
         const message = isRecord(data) && typeof data.error === "string" ? data.error : "Agent request failed.";
@@ -167,6 +171,27 @@ export default function AgentPage() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    runRef.current = run;
+  }, [run]);
+
+  useEffect(() => {
+    if (dashboardObjectiveHandled.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("run") !== "1") return;
+    const requestedObjective = params.get("objective")?.trim();
+    if (!requestedObjective) return;
+    dashboardObjectiveHandled.current = true;
+    params.delete("run");
+    params.delete("objective");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    window.setTimeout(() => {
+      setObjective(requestedObjective);
+      void runRef.current(requestedObjective);
+    }, 0);
+  }, []);
 
   const visiblePlan = result?.plan.filter((step) => !/^(completed|failed)\s/i.test(step)) ?? [];
 

@@ -1,21 +1,17 @@
-import Link from "next/link";
+"use client";
 
-const navigation = [
-  ["Dashboard", "/"],
-  ["AI Chat", "/chat"],
-  ["History", "/history"],
-  ["Agent", "/agent"],
-  ["Plugins", "/plugins"],
-  ["Files", "/files"],
-  ["Memory", "/memory"],
-  ["Settings", "/settings"],
-] as const;
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
 
 const providers = [
   { id: "gemini", name: "Gemini", description: "Google AI Studio", artwork: "gemini", icon: "gemini", tint: "text-sky-300" },
   { id: "grok", name: "Grok", description: "xAI models", artwork: "grok", icon: "grok", tint: "text-fuchsia-200" },
   { id: "openrouter", name: "OpenRouter", description: "One API. Many models.", artwork: "openrouter", icon: "openrouter", tint: "text-emerald-200" },
 ] as const;
+
+type ProviderConfiguration = { id: string; name: string; model: string; configured: boolean };
+type DashboardMode = "chat" | "agent";
 
 type ArtworkVariant = "gemini" | "grok" | "openrouter" | "assistant" | "agent";
 type IconVariant = "alif" | "gemini" | "grok" | "openrouter" | "assistant" | "agent";
@@ -85,9 +81,10 @@ function CardArtwork({ variant }: { variant: ArtworkVariant }) {
   );
 }
 
-function ProviderCard({ provider }: { provider: (typeof providers)[number] }) {
+function ProviderCard({ provider, configured }: { provider: (typeof providers)[number]; configured: boolean | null }) {
+  const statusLabel = configured === null ? "Checking status" : configured ? "Connected" : "Setup required";
   return (
-    <Link href={`/chat?provider=${provider.id}`} aria-label={`Use ${provider.name} in chat`} className="group relative block min-h-[220px] overflow-hidden rounded-[22px] border border-white/[.075] bg-[#0e1118] p-5 shadow-[0_16px_50px_rgba(0,0,0,.2)] transition duration-300 hover:-translate-y-1 hover:border-white/[.15] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300 sm:min-h-[235px] sm:p-6">
+    <Link href={`/chat?provider=${provider.id}`} aria-label={`Use ${provider.name} in chat`} className="dashboard-provider-card group relative block min-h-[220px] overflow-hidden rounded-[22px] border border-white/[.075] bg-[#0e1118] p-5 shadow-[0_16px_50px_rgba(0,0,0,.2)] transition duration-300 hover:-translate-y-1 hover:border-white/[.15] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300 sm:min-h-[235px] sm:p-6">
       <CardArtwork variant={provider.artwork} />
       <div className="absolute inset-0 bg-gradient-to-r from-[#0a0c11]/95 via-[#0a0c11]/75 to-[#0a0c11]/30" />
       <div className="absolute inset-0 bg-gradient-to-t from-[#090b10]/70 via-transparent to-[#090b10]/25" />
@@ -96,7 +93,10 @@ function ProviderCard({ provider }: { provider: (typeof providers)[number] }) {
           <div className="grid h-11 w-11 place-items-center rounded-2xl border border-white/10 bg-[#0a0c11]/70 shadow-lg backdrop-blur-sm">
             <BrandIcon kind={provider.icon} className={`h-6 w-6 ${provider.tint}`} />
           </div>
-          <span className="rounded-full border border-white/10 bg-[#080a0e]/65 px-3 py-1 text-[10px] font-medium tracking-wide text-slate-400 backdrop-blur-sm">SELECT MODEL</span>
+          <span className={`flex items-center gap-1.5 rounded-full border border-white/10 bg-[#080a0e]/75 px-3 py-1 text-[10px] font-medium tracking-wide backdrop-blur-sm ${configured ? "text-emerald-200" : "text-amber-200"}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${configured ? "bg-emerald-400" : "bg-amber-400"}`} />
+            {statusLabel}
+          </span>
         </div>
         <div className="max-w-[72%]">
           <h2 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">{provider.name}</h2>
@@ -131,7 +131,7 @@ function WorkspaceCard({
   tint: string;
 }) {
   return (
-    <Link href={href} className="group relative min-h-[240px] overflow-hidden rounded-[24px] border border-white/[.08] bg-[#0e1118] p-6 shadow-[0_20px_60px_rgba(0,0,0,.23)] transition duration-300 hover:-translate-y-1 hover:border-white/[.18] sm:min-h-[260px] sm:p-8">
+    <Link href={href} className={`dashboard-workspace-card group relative min-h-[240px] overflow-hidden rounded-[24px] border border-white/[.08] bg-[#0e1118] p-6 shadow-[0_20px_60px_rgba(0,0,0,.23)] transition duration-300 hover:-translate-y-1 hover:border-white/[.18] sm:min-h-[260px] sm:p-8 ${variant === "agent" ? "dashboard-agent-card" : ""}`}>
       <CardArtwork variant={variant} />
       <div className="absolute inset-0 bg-gradient-to-r from-[#090b10]/95 via-[#090b10]/78 to-[#090b10]/35" />
       <div className="absolute inset-0 bg-gradient-to-t from-[#090b10]/70 via-transparent to-[#090b10]/25" />
@@ -156,61 +156,81 @@ function WorkspaceCard({
 }
 
 export default function Home() {
+  const router = useRouter();
+  const [providerStatus, setProviderStatus] = useState<ProviderConfiguration[]>([]);
+  const [providerStatusLoaded, setProviderStatusLoaded] = useState(false);
+  const [providerStatusError, setProviderStatusError] = useState("");
+  const [selectedProvider, setSelectedProvider] = useState<(typeof providers)[number]["id"]>("openrouter");
+  const [mode, setMode] = useState<DashboardMode>("chat");
+  const [prompt, setPrompt] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/status")
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? "Could not load provider status.");
+        if (active) {
+          setProviderStatus(data.providers ?? []);
+          setProviderStatusLoaded(true);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setProviderStatusError(error instanceof Error ? error.message : "Could not load provider status.");
+          setProviderStatusLoaded(true);
+        }
+      });
+    return () => { active = false; };
+  }, []);
+
+  function submitPrompt(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = prompt.trim();
+    if (!text) return;
+    const query = new URLSearchParams(mode === "chat"
+      ? { provider: selectedProvider, prompt: text, submit: "1", new: "1" }
+      : { objective: text, run: "1" });
+    router.push(`${mode === "chat" ? "/chat" : "/agent"}?${query.toString()}`);
+  }
+
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#090a0d] text-white lg:pl-[268px]">
+    <main className="relative min-h-screen overflow-hidden bg-[#090a0d] text-white">
       <div aria-hidden="true" className="pointer-events-none absolute -top-56 left-[30%] h-[460px] w-[460px] rounded-full bg-blue-500/[.045] blur-[120px]" />
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[268px] border-r border-white/[.065] bg-[#0b0d11]/95 p-5 backdrop-blur-xl lg:block">
-        <div className="mb-9 flex items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded-[14px] bg-gradient-to-br from-blue-500 to-violet-600 text-white shadow-[0_8px_24px_rgba(76,99,255,.25)]">
-            <BrandIcon kind="alif" className="h-6 w-6" />
-          </div>
-          <div><b className="text-[15px] tracking-wide">ALIF AI</b><p className="mt-0.5 text-[11px] text-slate-500">Your AI workspace</p></div>
-        </div>
-        <Link href="/chat" className="mb-7 flex w-full items-center gap-3 rounded-xl border border-white/[.09] bg-white/[.045] px-4 py-3 text-sm font-medium text-slate-100 transition hover:border-white/[.16] hover:bg-white/[.075]">
-          <span className="text-lg leading-none text-slate-300">＋</span> New Chat <span className="ml-auto text-[10px] text-slate-600">⌘ K</span>
-        </Link>
-        <p className="mb-3 px-3 text-[10px] font-semibold tracking-[.18em] text-slate-600">WORKSPACE</p>
-        <nav className="space-y-1 text-sm">
-          {navigation.map(([label, href]) =>
-            <Link key={href} href={href} aria-current={href === "/" ? "page" : undefined} className={`flex items-center rounded-xl px-3 py-2.5 transition ${href === "/" ? "bg-white/[.07] text-white" : "text-slate-400 hover:bg-white/[.045] hover:text-slate-200"}`}>
-              {label}
-              {href === "/" && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-blue-400" />}
-            </Link>)}
-        </nav>
-        <div className="absolute inset-x-5 bottom-5 rounded-2xl border border-white/[.07] bg-gradient-to-br from-white/[.04] to-transparent p-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Workspace ready</div>
-          <p className="mt-2 text-xs leading-5 text-slate-500">Choose a model or let your agent plan with approved tools.</p>
-        </div>
-      </aside>
 
       <section className="relative mx-auto max-w-[1440px] px-4 pb-10 pt-5 sm:px-7 sm:pt-8 lg:px-10 lg:pb-14 lg:pt-10">
-        <header className="mb-6 flex items-center justify-between lg:mb-10">
-          <div className="flex items-center gap-3 lg:hidden">
-            <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-600">
-              <BrandIcon kind="alif" className="h-5 w-5" />
-            </div>
-            <span className="text-sm font-semibold tracking-wide">ALIF AI</span>
-          </div>
-          <div className="hidden text-xs text-slate-500 lg:block">Workspace <span className="mx-2 text-slate-700">/</span> Dashboard</div>
-          <Link href="/settings" className="ml-auto flex items-center gap-2 rounded-full border border-white/[.09] bg-white/[.035] px-3 py-2 text-xs text-slate-400 transition hover:border-white/[.16] hover:text-white sm:px-4">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> Provider setup
-          </Link>
-        </header>
-
-        <nav aria-label="Mobile navigation" className="mb-8 flex gap-2 overflow-x-auto pb-2 lg:hidden">
-          {navigation.map(([label, href]) =>
-            <Link key={href} href={href} aria-current={href === "/" ? "page" : undefined} className={`shrink-0 rounded-xl border px-3 py-2 text-xs transition ${href === "/" ? "border-white/[.16] bg-white/[.08] text-white" : "border-white/[.07] bg-white/[.025] text-slate-400"}`}>
-              {label}
-            </Link>)}
-        </nav>
-
-        <div className="mb-8 max-w-3xl sm:mb-10">
+        <div className="mx-auto mb-8 max-w-3xl text-center sm:mb-10">
           <p className="text-[10px] font-semibold tracking-[.22em] text-blue-300/75">PERSONAL AI WORKSPACE</p>
           <h1 className="mt-3 text-3xl font-semibold leading-tight tracking-[-.04em] text-white sm:text-4xl lg:text-[46px]">
             What will you <span className="bg-gradient-to-r from-blue-300 via-violet-300 to-slate-300 bg-clip-text text-transparent">create today?</span>
           </h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-slate-400 sm:text-base">Bring your favorite models and tools into one calm, focused workspace.</p>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-400 sm:text-base">Bring your favorite models and tools into one calm, focused workspace.</p>
         </div>
+
+        <form onSubmit={submitPrompt} className="dashboard-quick-prompt mx-auto mb-10 max-w-3xl sm:mb-12">
+          <div className="dashboard-mode-switch" role="group" aria-label="Choose assistant mode">
+            <button type="button" aria-pressed={mode === "chat"} onClick={() => setMode("chat")} className={mode === "chat" ? "dashboard-mode-active" : ""}>AI Chat</button>
+            <button type="button" aria-pressed={mode === "agent"} onClick={() => setMode("agent")} className={mode === "agent" ? "dashboard-mode-active" : ""}>Autonomous Agent</button>
+          </div>
+          <label htmlFor="dashboard-prompt" className="sr-only">What would you like help with?</label>
+          <textarea id="dashboard-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={mode === "chat" ? "Ask anything, explore an idea, or start building..." : "Describe a task for your agent..."} rows={3} className="dashboard-prompt-input" />
+          <div className="dashboard-prompt-controls">
+            {mode === "chat" ? <label className="dashboard-provider-select"><span>Model</span><select aria-label="Select AI provider" value={selectedProvider} onChange={(event) => setSelectedProvider(event.target.value as (typeof providers)[number]["id"])}>
+              {providers.map((provider) => {
+                const status = providerStatus.find((item) => item.id === provider.id);
+                return <option key={provider.id} value={provider.id}>{provider.name}{providerStatusLoaded && !status?.configured ? " — Setup required" : status?.configured ? " — Connected" : ""}</option>;
+              })}
+            </select></label> : <p className="dashboard-agent-hint">Only the agent&apos;s already-approved tools will be available.</p>}
+            <button type="submit" disabled={!prompt.trim()} className="dashboard-prompt-submit">{mode === "chat" ? "Start chat" : "Run agent"} <span aria-hidden="true">→</span></button>
+          </div>
+          {providerStatusError && mode === "chat" && <p role="status" className="mt-2 text-xs text-amber-300">{providerStatusError}</p>}
+          <div className="dashboard-prompt-chips" aria-label="Starter prompts">
+            {(mode === "chat"
+              ? ["Explain a tricky idea", "Help me write code", "Brainstorm something new", "Explore a topic"]
+              : ["Calculate something", "Summarize my text", "Search the web"]).map((chip) =>
+              <button key={chip} type="button" onClick={() => setPrompt(chip)}>{chip}</button>)}
+          </div>
+        </form>
 
         <section aria-labelledby="providers-heading" className="mb-9 sm:mb-11">
           <div className="mb-4 flex items-end justify-between gap-4">
@@ -218,7 +238,10 @@ export default function Home() {
             <Link href="/settings" className="text-xs text-slate-500 transition hover:text-slate-200">Manage providers <span aria-hidden="true">→</span></Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
-            {providers.map((provider) => <ProviderCard key={provider.id} provider={provider} />)}
+            {providers.map((provider) => {
+              const status = providerStatus.find((item) => item.id === provider.id);
+              return <ProviderCard key={provider.id} provider={provider} configured={providerStatusLoaded ? Boolean(status?.configured) : null} />;
+            })}
           </div>
         </section>
 

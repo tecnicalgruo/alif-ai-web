@@ -1,7 +1,6 @@
 "use client";
 
 import { Children, isValidElement, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -134,11 +133,12 @@ export default function ChatPage() {
   const [session, setSession] = useState<SessionStatus>({ authenticated: false, databaseConfigured: false });
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [previewedHtml, setPreviewedHtml] = useState<string | null>(null);
   const providerSelectionRef = useRef<ProviderId | null>(null);
   const requestedProviderRef = useRef<ProviderId | null>(null);
   const querySyncStartedRef = useRef(false);
+  const promptSubmittedRef = useRef(false);
+  const sendRef = useRef<(message?: string, startFresh?: boolean) => Promise<void>>(async () => undefined);
   const controller = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -218,7 +218,9 @@ export default function ChatPage() {
 
   useEffect(() => {
     let active = true;
-    const requestedProvider = new URLSearchParams(window.location.search).get("provider");
+    const params = new URLSearchParams(window.location.search);
+    const requestedProvider = params.get("provider");
+    const isNewChatRequest = params.get("new") === "1";
     if (isProviderId(requestedProvider)) {
       providerSelectionRef.current = requestedProvider;
       requestedProviderRef.current = requestedProvider;
@@ -231,6 +233,7 @@ export default function ChatPage() {
       setAutoRead(localPreferences.autoRead);
     });
     Promise.resolve().then(() => {
+      if (isNewChatRequest) return;
       try {
         const conversations = readLocalConversations();
         const currentId = getActiveConversationId();
@@ -340,14 +343,18 @@ export default function ChatPage() {
     }
   }
 
-  async function send() {
-    const typedText = input.trim();
+  async function send(messageOverride?: string, startFresh = false) {
+    const typedText = (messageOverride ?? input).trim();
     const currentAttachment = attachment;
     const text = currentAttachment
       ? `${typedText || "Please analyze this document."}\n\n[Attached document: ${currentAttachment.name}]\n${currentAttachment.text}`
       : typedText;
     if (!text || loading) return;
-    const next: ChatMessage[] = [...messages, { role: "user", content: text }];
+    const next: ChatMessage[] = [...(startFresh ? [] : messages), { role: "user", content: text }];
+    if (startFresh) {
+      conversationId.current = null;
+      setActiveConversationId("");
+    }
     setMessages([...next, { role: "assistant", content: "" }]);
     setInput("");
     setAttachment(null);
@@ -436,6 +443,10 @@ export default function ChatPage() {
     }
   }
 
+  useEffect(() => {
+    sendRef.current = send;
+  }, [send]);
+
   async function copyMessage(content: string) {
     try {
       await navigator.clipboard.writeText(content);
@@ -518,19 +529,49 @@ export default function ChatPage() {
   }, []);
 
   useEffect(() => {
-    function handleChatShortcuts(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        newChat();
-        setSidebarOpen(false);
-      } else if (event.key === "Escape") {
-        setSidebarOpen(false);
-      }
+    function handleNewChat() {
+      newChat();
     }
+    function handleProviderChange(event: Event) {
+      const requested = (event as CustomEvent<{ provider?: string }>).detail?.provider ?? null;
+      if (isProviderId(requested)) void changeProvider(requested);
+    }
+    window.addEventListener("alif-new-chat", handleNewChat);
+    window.addEventListener("alif-provider-change", handleProviderChange);
+    return () => {
+      window.removeEventListener("alif-new-chat", handleNewChat);
+      window.removeEventListener("alif-provider-change", handleProviderChange);
+    };
+  }, [changeProvider, newChat]);
 
-    window.addEventListener("keydown", handleChatShortcuts);
-    return () => window.removeEventListener("keydown", handleChatShortcuts);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const isNewChatRequest = params.get("new") === "1";
+    if (!isNewChatRequest || params.get("submit") === "1") return;
+    const resetTimer = window.setTimeout(newChat, 0);
+    params.delete("new");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    return () => window.clearTimeout(resetTimer);
   }, [newChat]);
+
+  useEffect(() => {
+    if (promptSubmittedRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("submit") !== "1") return;
+    const message = params.get("prompt")?.trim();
+    if (!message) return;
+    const requestedProvider = params.get("provider");
+    if (isProviderId(requestedProvider) && provider !== requestedProvider) return;
+    promptSubmittedRef.current = true;
+    const startFresh = params.get("new") === "1";
+    params.delete("prompt");
+    params.delete("submit");
+    params.delete("new");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    window.setTimeout(() => { void sendRef.current(message, startFresh); }, 0);
+  }, [provider]);
 
   async function attachFile(file: File) {
     if (file.size > 4 * 1024 * 1024) {
@@ -555,15 +596,6 @@ export default function ChatPage() {
     }
   }
 
-  const navigationItems: { label: string; href: string; icon: IconName }[] = [
-    { label: "Home", href: "/", icon: "home" },
-    { label: "AI chat", href: "/chat", icon: "chat" },
-    { label: "Chat history", href: "/history", icon: "history" },
-    { label: "Agent workspace", href: "/agent", icon: "agent" },
-    { label: "Plugins", href: "/plugins", icon: "plugins" },
-    { label: "Settings", href: "/settings", icon: "settings" },
-  ];
-
   return (
     <main className={`alif-chat-shell chat-theme-${provider} min-h-[100dvh] text-white`}>
       <div aria-hidden="true" className="chat-ambient">
@@ -572,75 +604,23 @@ export default function ChatPage() {
         <ProviderBackdrop provider={provider} />
       </div>
 
-      {sidebarOpen && <button aria-label="Close navigation" className="chat-sidebar-backdrop lg:hidden" onClick={() => setSidebarOpen(false)} />}
-      <aside id="chat-navigation" className={`chat-sidebar ${sidebarOpen ? "chat-sidebar-open" : ""}`}>
-        <div className="flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3" onClick={() => setSidebarOpen(false)}>
-            <span className="chat-brand-mark"><Icon name="sparkles" size={20} /></span>
-            <span><b className="block text-[15px] tracking-wide">ALIF AI</b><span className="text-[11px] text-slate-500">Your AI workspace</span></span>
-          </Link>
-          <button aria-label="Close navigation" className="chat-icon-button lg:hidden" onClick={() => setSidebarOpen(false)}><Icon name="close" /></button>
-        </div>
-
-        <button className="chat-new-button" onClick={() => { newChat(); setSidebarOpen(false); }}>
-          <Icon name="plus" size={17} /><span>New chat</span><kbd>⌘ / Ctrl K</kbd>
-        </button>
-
-        <p className="chat-nav-label">WORKSPACE</p>
-        <nav className="chat-nav-list" aria-label="Main navigation">
-          {navigationItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={item.href === "/chat" ? "page" : undefined}
-              onClick={() => setSidebarOpen(false)}
-              className={`chat-nav-link ${item.href === "/chat" ? "chat-nav-link-active" : ""}`}
-            >
-              <Icon name={item.icon} size={17} /><span>{item.label}</span>
-              {item.href === "/chat" && <span className="chat-nav-indicator" />}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="mt-auto">
-          <div className="chat-sidebar-tip">
-            <span className="mb-2 inline-flex items-center gap-2 text-xs font-medium text-slate-200"><Icon name="sparkles" size={15} /> Built for ideas</span>
-            <p className="text-[11px] leading-5 text-slate-500">Ask, explore, and create with your choice of AI model.</p>
-          </div>
-          <Link href={session.authenticated ? "/settings" : "/login"} className="chat-account-link">
-            <span className="chat-account-avatar">{session.authenticated ? "U" : "?"}</span>
-            <span className="min-w-0 flex-1 truncate text-sm">{session.authenticated ? "Your account" : "Sign in to sync chats"}</span>
-            <Icon name="chevron" size={16} />
-          </Link>
-        </div>
-      </aside>
-
       <div className="chat-main">
-        <header className="chat-topbar">
-          <div className="flex min-w-0 items-center gap-3">
-            <button aria-label="Open navigation" aria-expanded={sidebarOpen} aria-controls="chat-navigation" className="chat-icon-button lg:hidden" onClick={() => setSidebarOpen(true)}><Icon name="menu" /></button>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-slate-100">{messages.length ? "Conversation" : "New conversation"}</p>
-              <p className="text-[11px] text-slate-500">ALIF AI assistant</p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <label className="chat-model-picker">
-              <span className={`chat-provider-dot ${providers.find((item) => item.id === provider)?.configured ? "chat-provider-ready" : ""}`} />
-              <select aria-label="AI provider" value={provider} onChange={(event) => void changeProvider(event.target.value)}>
-                {providers.length
-                  ? providers.map((item) => <option key={item.id} value={item.id}>{item.name}{item.configured ? "" : " — not configured"}</option>)
-                  : <>
-                    <option value="gemini">Google Gemini</option>
-                    <option value="grok">xAI Grok</option>
-                    <option value="openrouter">OpenRouter</option>
-                  </>}
-              </select>
-              <span aria-hidden="true" className="text-slate-500">⌄</span>
-            </label>
-            <button aria-label="Start a new chat" title="New chat" className="chat-icon-button" onClick={newChat}><Icon name="plus" /></button>
-          </div>
-        </header>
+        <div className="chat-model-toolbar">
+          <div><p className="text-xs font-medium text-slate-200">{messages.length ? "Conversation" : "New conversation"}</p><p className="mt-1 text-[10px] text-slate-500">Choose the model for your next reply</p></div>
+          <label className="chat-model-picker">
+            <span className={`chat-provider-dot ${providers.find((item) => item.id === provider)?.configured ? "chat-provider-ready" : ""}`} />
+            <select aria-label="AI provider" value={provider} onChange={(event) => void changeProvider(event.target.value)}>
+              {providers.length
+                ? providers.map((item) => <option key={item.id} value={item.id}>{item.name}{item.configured ? "" : " — not configured"}</option>)
+                : <>
+                  <option value="gemini">Google Gemini</option>
+                  <option value="grok">xAI Grok</option>
+                  <option value="openrouter">OpenRouter</option>
+                </>}
+            </select>
+            <span aria-hidden="true" className="text-slate-500">⌄</span>
+          </label>
+        </div>
 
         <section className="chat-conversation">
           <div className="chat-message-list">
