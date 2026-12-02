@@ -63,9 +63,14 @@ export async function POST(request: Request) {
     if (!upstream.ok) {
       const detail = (await upstream.text()).slice(0, 500);
       console.error(`Mistral request failed (${upstream.status}): ${detail}`);
-      if (upstream.status === 401 || upstream.status === 403) {
+      if (upstream.status === 401) {
         return Response.json({
-          error: "Mistral rejected this API key. Check MISTRAL_API_KEY in Vercel and use a Mistral API key, not NVIDIA_API_KEY.",
+          error: "Mistral returned HTTP 401 (unauthorized). The API key used by this deployment was not accepted. Verify MISTRAL_API_KEY in the active Vercel environment and redeploy.",
+        }, { status: 502 });
+      }
+      if (upstream.status === 403) {
+        return Response.json({
+          error: "Mistral returned HTTP 403 (forbidden). Check API access, account status, and whether the selected model is available to this key.",
         }, { status: 502 });
       }
       if (upstream.status === 410) {

@@ -85,7 +85,7 @@ describe("Mistral coding route", () => {
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-mistral-key");
   });
 
-  it("explains that the Mistral key must be configured separately", async () => {
+  it("identifies an unauthorized Mistral API key", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ detail: "Invalid API Key" }), {
       status: 401,
@@ -96,7 +96,22 @@ describe("Mistral coding route", () => {
     const body = await response.json();
 
     expect(response.status).toBe(502);
+    expect(body.error).toContain("HTTP 401");
     expect(body.error).toContain("MISTRAL_API_KEY");
-    expect(body.error).toContain("not NVIDIA_API_KEY");
+  });
+
+  it("distinguishes forbidden account or model access from an invalid key", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ detail: "Forbidden" }), {
+      status: 403,
+      headers: { "Content-Type": "application/json" },
+    }));
+
+    const response = await POST(makeRequest({ messages: [{ role: "user", content: "Write a helper." }] }));
+    const body = await response.json();
+
+    expect(response.status).toBe(502);
+    expect(body.error).toContain("HTTP 403");
+    expect(body.error).toContain("model");
   });
 });
