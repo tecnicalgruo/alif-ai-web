@@ -48,7 +48,7 @@ Optional integrations:
 - `NVIDIA_API_KEY`: NVIDIA Build coding assistant
 - `NVIDIA_BUILD_MODEL`: optional NVIDIA model override; defaults to `nvidia/nemotron-3-ultra-550b-a55b`
 - `MISTRAL_API_KEY`: Mistral AI coding assistant key
-- `MISTRAL_MODEL`: optional Mistral model override; defaults to `mistral-large-latest`
+- `MISTRAL_MODEL`: optional Mistral model override; defaults to `zai-glm-5-3-flash` (Mistral-hosted GLM 5.3 Flash)
 - `DATABASE_URL`: PostgreSQL connection URL
 - `GITHUB_ID` and `GITHUB_SECRET`: GitHub OAuth application credentials
 - `AUTH_SECRET`: Auth.js session encryption secret
@@ -101,7 +101,7 @@ CLOUDFLARE_API_TOKEN               (optional; Workers AI API token)
 NVIDIA_API_KEY                     (optional; NVIDIA Build API key)
 NVIDIA_BUILD_MODEL                 (optional; defaults to nvidia/nemotron-3-ultra-550b-a55b)
 MISTRAL_API_KEY                    (optional; Mistral AI API key)
-MISTRAL_MODEL                      (optional; defaults to mistral-large-latest)
+MISTRAL_MODEL                      (optional; defaults to zai-glm-5-3-flash)
 DATABASE_URL                       (optional; PostgreSQL)
 AUTH_SECRET                        (required for persistent Auth.js sessions)
 GITHUB_ID                          (optional; GitHub OAuth)
@@ -120,7 +120,7 @@ For Cloudflare Workers AI, create a token with Workers AI Read and Edit permissi
 
 For NVIDIA Build, create an API key from NVIDIA Build and add it as `NVIDIA_API_KEY`. The default model is `nvidia/nemotron-3-ultra-550b-a55b`; optionally set `NVIDIA_BUILD_MODEL` to another model available to that key. The former Qwen3-Coder default reached end of life on June 11, 2026.
 
-For Mistral AI, create an API key in the Mistral console and add it separately as `MISTRAL_API_KEY`. Its coding workspace uses the Mistral chat-completions API and defaults to `mistral-large-latest`; optionally set `MISTRAL_MODEL` to another available chat model. A Mistral key cannot authenticate to NVIDIA's endpoint, and an NVIDIA key cannot authenticate to Mistral. If the Mistral key was previously stored as `NVIDIA_API_KEY`, add that same key to the new `MISTRAL_API_KEY` variable in Vercel. Do not share either key in chat or source control.
+For Mistral AI, create an API key in the Mistral console and add it separately as `MISTRAL_API_KEY`. Its coding workspace uses the Mistral chat-completions API and defaults to the Mistral-hosted `zai-glm-5-3-flash` model; optionally set `MISTRAL_MODEL` to another model available to your subscription. A Mistral key cannot authenticate to NVIDIA's endpoint, and an NVIDIA key cannot authenticate to Mistral. If the Mistral key was previously stored as `NVIDIA_API_KEY`, add that same key to the new `MISTRAL_API_KEY` variable in Vercel. Do not share either key in chat or source control.
 
 Set the variables in **Vercel → Project → Settings → Environment Variables** for Production (and Preview if used), then redeploy. Keep them server-side: do not prefix them with `NEXT_PUBLIC_`. See the [Cloudflare Workers AI REST API guide](https://developers.cloudflare.com/workers-ai/get-started/rest-api/), [FLUX.1 Schnell model docs](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/), [NVIDIA Nemotron 3 Ultra API reference](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/apireference), and [Mistral chat-completions API](https://docs.mistral.ai/inference/conversations/chat-completion).
 

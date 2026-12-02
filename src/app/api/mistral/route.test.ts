@@ -80,7 +80,7 @@ describe("Mistral coding route", () => {
     expect(response.headers.get("Content-Type")).toContain("text/event-stream");
     expect(streamedText).toContain(JSON.stringify({ text: "Mistral stream works." }));
     expect(url).toBe("https://api.mistral.ai/v1/chat/completions");
-    expect(requestBody.model).toBe("mistral-large-latest");
+    expect(requestBody.model).toBe("zai-glm-5-3-flash");
     expect(requestBody.messages[0]?.role).toBe("system");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-mistral-key");
   });

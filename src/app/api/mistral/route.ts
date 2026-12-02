@@ -7,7 +7,7 @@ import {
 import { normalizeOpenAICompatibleStream } from "@/lib/ai/provider-stream";
 import { codingAssistantRequestSchema } from "@/lib/validation";
 
-const defaultModel = "mistral-large-latest";
+const defaultModel = "zai-glm-5-3-flash";
 
 const streamHeaders = {
   "Content-Type": "text/event-stream; charset=utf-8",
