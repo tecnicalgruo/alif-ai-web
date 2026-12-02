@@ -12,7 +12,7 @@ const providers = [
 
 type ProviderConfiguration = { id: string; name: string; model: string; configured: boolean };
 type DashboardMode = "chat" | "agent";
-type GenerationStatus = { textToImage: boolean; nvidiaBuild: boolean; mistral: boolean };
+type GenerationStatus = { textToImage: boolean; nvidiaBuild: boolean };
 
 type ArtworkVariant = "gemini" | "grok" | "openrouter" | "assistant" | "agent" | "image" | "nvidia";
 type IconVariant = "alif" | "gemini" | "grok" | "openrouter" | "assistant" | "agent" | "image" | "nvidia";
@@ -219,7 +219,6 @@ export default function Home() {
           setGenerationStatus({
             textToImage: Boolean(data.textToImage),
             nvidiaBuild: Boolean(data.nvidiaBuild),
-            mistral: Boolean(data.mistral),
           });
         }
       })
@@ -328,12 +327,12 @@ export default function Home() {
               href="/nvidia-build"
               variant="nvidia"
               icon="nvidia"
-              label="NVIDIA BUILD · MISTRAL AI"
+              label="NVIDIA NEMOTRON · OPENROUTER"
               title="AI Coding Workspace"
-              description="Choose NVIDIA Build or Mistral AI to plan, write, debug, and understand code."
+              description="Code with NVIDIA Nemotron's free model through OpenRouter."
               action="Open coding workspace"
               tint="text-lime-200"
-              status={generationStatusUnavailable ? "unavailable" : generationStatus ? generationStatus.nvidiaBuild || generationStatus.mistral : null}
+              status={generationStatusUnavailable ? "unavailable" : generationStatus ? generationStatus.nvidiaBuild : null}
             />
           </div>
         </section>

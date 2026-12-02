@@ -5,9 +5,8 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Children, isValidElement, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-type CodingProvider = "mistral" | "nvidia";
-type Message = { role: "user" | "assistant"; content: string; provider?: CodingProvider };
-type ProviderStatus = { mistral: boolean; nvidiaBuild: boolean };
+type Message = { role: "user" | "assistant"; content: string };
+type ProviderStatus = { nvidiaBuild: boolean };
 
 function getNodeText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -58,8 +57,7 @@ function isApiError(value: unknown): value is { error: string } {
 }
 
 export default function NvidiaBuildPage() {
-  const [selectedProvider, setSelectedProvider] = useState<CodingProvider>("mistral");
-  const selectedLabel = selectedProvider === "mistral" ? "Mistral AI" : "NVIDIA Build";
+  const selectedLabel = "NVIDIA Nemotron via OpenRouter";
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [statusUnavailable, setStatusUnavailable] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -77,7 +75,6 @@ export default function NvidiaBuildPage() {
         if (active) {
           setProviderStatus({
             nvidiaBuild: Boolean(data.nvidiaBuild),
-            mistral: Boolean(data.mistral),
           });
         }
       })
@@ -94,9 +91,7 @@ export default function NvidiaBuildPage() {
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = draft.trim();
-    const configured = selectedProvider === "mistral"
-      ? providerStatus?.mistral
-      : providerStatus?.nvidiaBuild;
+    const configured = providerStatus?.nvidiaBuild;
     if (!content || sending || !configured) return;
     const conversation = [...messages, { role: "user" as const, content }];
     setMessages(conversation);
@@ -105,7 +100,7 @@ export default function NvidiaBuildPage() {
     setSending(true);
 
     try {
-      const response = await fetch(selectedProvider === "mistral" ? "/api/mistral" : "/api/nvidia-build", {
+      const response = await fetch("/api/nvidia-build", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: conversation }),
@@ -138,7 +133,7 @@ export default function NvidiaBuildPage() {
         }
         if (typeof event === "object" && event !== null && "text" in event && typeof event.text === "string") {
           answer += event.text;
-          setMessages([...conversation, { role: "assistant", content: answer, provider: selectedProvider }]);
+          setMessages([...conversation, { role: "assistant", content: answer }]);
         }
       };
 
@@ -166,9 +161,7 @@ export default function NvidiaBuildPage() {
     }
   }
 
-  const selectedConfigured = selectedProvider === "mistral"
-    ? providerStatus?.mistral
-    : providerStatus?.nvidiaBuild;
+  const selectedConfigured = providerStatus?.nvidiaBuild;
   const statusText = statusUnavailable
     ? "Could not check provider configuration."
     : providerStatus === null
@@ -185,20 +178,18 @@ export default function NvidiaBuildPage() {
           <div>
             <p className="text-[10px] font-semibold tracking-[.18em] text-lime-300">AI CODING WORKSPACE</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">AI Coding Workspace</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">Ask for code, debugging help, refactors, or explanations. Responses stream from your selected provider; code is displayed for review and is never executed here.</p>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">Ask for code, debugging help, refactors, or explanations. Responses stream from OpenRouter; code is displayed for review and is never executed here.</p>
           </div>
           <span role="status" className={`rounded-full border px-3 py-1.5 text-xs ${selectedConfigured ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-200" : statusUnavailable || providerStatus !== null ? "border-amber-400/20 bg-amber-400/10 text-amber-200" : "border-white/10 bg-white/[.04] text-slate-300"}`}>
             {statusText}
           </span>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label="Choose coding provider">
-          <span className="mr-1 text-xs font-medium text-slate-400">Provider</span>
-          <button type="button" aria-pressed={selectedProvider === "mistral"} onClick={() => setSelectedProvider("mistral")} className={`rounded-lg border px-3 py-2 text-sm transition ${selectedProvider === "mistral" ? "border-orange-300/40 bg-orange-300/10 text-orange-100" : "border-white/10 bg-white/[.03] text-slate-300 hover:bg-white/[.07]"}`}>Mistral AI</button>
-          <button type="button" aria-pressed={selectedProvider === "nvidia"} onClick={() => setSelectedProvider("nvidia")} className={`rounded-lg border px-3 py-2 text-sm transition ${selectedProvider === "nvidia" ? "border-lime-300/40 bg-lime-300/10 text-lime-100" : "border-white/10 bg-white/[.03] text-slate-300 hover:bg-white/[.07]"}`}>NVIDIA Build</button>
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          <span className="rounded-lg border border-lime-300/30 bg-lime-300/[.07] px-3 py-2 text-sm text-lime-100">NVIDIA Nemotron 3 Nano · Free model via OpenRouter</span>
         </div>
 
-        {providerStatus !== null && !selectedConfigured && <p className="mt-4 rounded-xl border border-amber-300/15 bg-amber-300/[.06] p-4 text-sm leading-6 text-amber-100">Add <code>{selectedProvider === "mistral" ? "MISTRAL_API_KEY" : "NVIDIA_API_KEY"}</code> to Vercel Environment Variables, then redeploy to enable this provider.</p>}
+        {providerStatus !== null && !selectedConfigured && <p className="mt-4 rounded-xl border border-amber-300/15 bg-amber-300/[.06] p-4 text-sm leading-6 text-amber-100">Add <code>OPENROUTER_API_KEY</code> to Vercel Environment Variables, then redeploy to enable this model.</p>}
 
         <section aria-label="Coding conversation" className="generation-panel mt-6 min-h-[360px] rounded-2xl border border-white/10 bg-[#10141b] p-4 sm:p-6">
           {messages.length === 0
@@ -216,7 +207,7 @@ export default function NvidiaBuildPage() {
             </div>
             : <div className="space-y-6">
               {messages.map((message, index) => <article key={`${index}-${message.role}`} className={message.role === "user" ? "nvidia-user-message ml-auto max-w-[90%] rounded-2xl bg-white/[.06] px-4 py-3 text-sm leading-6 text-slate-100 sm:max-w-[80%]" : "max-w-full text-sm leading-7 text-slate-200"}>
-                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{message.role === "user" ? "You" : message.provider === "mistral" ? "Mistral AI" : message.provider === "nvidia" ? "NVIDIA Build" : selectedLabel}</p>
+                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{message.role === "user" ? "You" : selectedLabel}</p>
                 {message.role === "user"
                   ? <p className="whitespace-pre-wrap break-words">{message.content}</p>
                   : <div className="nvidia-build-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{message.content || (sending ? "Thinking…" : "")}</ReactMarkdown></div>}

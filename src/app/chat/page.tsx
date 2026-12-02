@@ -141,6 +141,7 @@ export default function ChatPage() {
   const sendRef = useRef<(message?: string, startFresh?: boolean) => Promise<void>>(async () => undefined);
   const controller = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const autoFollowRef = useRef(true);
   const fileInput = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const conversationId = useRef<string | null>(null);
@@ -290,7 +291,7 @@ export default function ChatPage() {
 
   useEffect(() => {
     const endElement = endRef.current;
-    if (endElement) {
+    if (endElement && autoFollowRef.current) {
       endElement.scrollIntoView({
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       });
@@ -351,6 +352,7 @@ export default function ChatPage() {
       : typedText;
     if (!text || loading) return;
     const next: ChatMessage[] = [...(startFresh ? [] : messages), { role: "user", content: text }];
+    autoFollowRef.current = true;
     if (startFresh) {
       conversationId.current = null;
       setActiveConversationId("");
@@ -597,7 +599,7 @@ export default function ChatPage() {
   }
 
   return (
-    <main className={`alif-chat-shell chat-theme-${provider} min-h-[100dvh] text-white`}>
+    <main className={`alif-chat-shell chat-theme-${provider} h-full min-h-0 text-white`}>
       <div aria-hidden="true" className="chat-ambient">
         <span className="chat-ambient-orb chat-ambient-orb-one" />
         <span className="chat-ambient-orb chat-ambient-orb-two" />
@@ -623,7 +625,13 @@ export default function ChatPage() {
         </div>
 
         <section className="chat-conversation">
-          <div className="chat-message-list">
+          <div
+            className="chat-message-list"
+            onScroll={(event) => {
+              const element = event.currentTarget;
+              autoFollowRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < 96;
+            }}
+          >
             {messages.length === 0 ? (
               <div className="chat-welcome">
                 <div className="chat-welcome-mark"><Icon name="sparkles" size={26} /></div>

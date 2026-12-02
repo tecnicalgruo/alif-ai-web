@@ -6,7 +6,7 @@ ALIF AI is a responsive multi-model AI assistant built with Next.js App Router, 
 
 - Dark responsive dashboard and Bengali/English chat UI
 - Cloudflare Workers AI text-to-image generation using FLUX.1 Schnell
-- AI Coding workspace with separate NVIDIA Build and Mistral AI streaming integrations
+- AI Coding workspace using OpenRouter-hosted free NVIDIA Nemotron models
 - Clickable Gemini, Grok, and OpenRouter cards that open chat with distinct provider artwork
 - Mobile-friendly navigation and chat controls with horizontally scrollable, color-styled code blocks
 - Copyable, touch-scrollable code blocks with isolated HTML previews that disable scripts and external requests
@@ -45,10 +45,7 @@ Optional integrations:
 
 - `WEB_SEARCH_API_KEY`: Tavily API key
 - `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`: Cloudflare Workers AI image generation
-- `NVIDIA_API_KEY`: NVIDIA Build coding assistant
-- `NVIDIA_BUILD_MODEL`: optional NVIDIA model override; defaults to `nvidia/nemotron-3-ultra-550b-a55b`
-- `MISTRAL_API_KEY`: Mistral AI coding assistant key
-- `MISTRAL_MODEL`: optional Mistral model override; defaults to `zai-glm-5-3-flash` (Mistral-hosted GLM 5.3 Flash)
+- `OPENROUTER_CODING_MODEL`: optional coding model override; defaults to `nvidia/nemotron-3-nano-30b-a3b:free`
 - `DATABASE_URL`: PostgreSQL connection URL
 - `GITHUB_ID` and `GITHUB_SECRET`: GitHub OAuth application credentials
 - `AUTH_SECRET`: Auth.js session encryption secret
@@ -98,10 +95,7 @@ OPENROUTER_API_KEY
 WEB_SEARCH_API_KEY                 (optional; Tavily)
 CLOUDFLARE_ACCOUNT_ID              (optional; Workers AI account ID)
 CLOUDFLARE_API_TOKEN               (optional; Workers AI API token)
-NVIDIA_API_KEY                     (optional; NVIDIA Build API key)
-NVIDIA_BUILD_MODEL                 (optional; defaults to nvidia/nemotron-3-ultra-550b-a55b)
-MISTRAL_API_KEY                    (optional; Mistral AI API key)
-MISTRAL_MODEL                      (optional; defaults to zai-glm-5-3-flash)
+OPENROUTER_CODING_MODEL            (optional; defaults to nvidia/nemotron-3-nano-30b-a3b:free)
 DATABASE_URL                       (optional; PostgreSQL)
 AUTH_SECRET                        (required for persistent Auth.js sessions)
 GITHUB_ID                          (optional; GitHub OAuth)
@@ -118,11 +112,9 @@ If GitHub sign-in is enabled, configure its callback to `https://alif-ai-web.ver
 
 For Cloudflare Workers AI, create a token with Workers AI Read and Edit permissions and copy the Cloudflare Account ID. Add both `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` to Vercel. The image route uses the `@cf/black-forest-labs/flux-1-schnell` model.
 
-For NVIDIA Build, create an API key from NVIDIA Build and add it as `NVIDIA_API_KEY`. The default model is `nvidia/nemotron-3-ultra-550b-a55b`; optionally set `NVIDIA_BUILD_MODEL` to another model available to that key. The former Qwen3-Coder default reached end of life on June 11, 2026.
+For the AI Coding workspace, create an API key in OpenRouter and add it as `OPENROUTER_API_KEY` in Vercel. The workspace calls OpenRouter's OpenAI-compatible chat-completions endpoint and defaults to the free `nvidia/nemotron-3-nano-30b-a3b:free` model. Set `OPENROUTER_CODING_MODEL` to another model available to your OpenRouter account, such as `meta-llama/llama-3.3-70b-instruct:free`, if desired. The same `OPENROUTER_API_KEY` is also used by the OpenRouter provider in AI Chat. Keep it server-side; never prefix it with `NEXT_PUBLIC_` or share it in chat/source control.
 
-For Mistral AI, create an API key in the Mistral console and add it separately as `MISTRAL_API_KEY`. Its coding workspace uses the Mistral chat-completions API and defaults to the Mistral-hosted `zai-glm-5-3-flash` model; optionally set `MISTRAL_MODEL` to another model available to your subscription. A Mistral key cannot authenticate to NVIDIA's endpoint, and an NVIDIA key cannot authenticate to Mistral. If the Mistral key was previously stored as `NVIDIA_API_KEY`, add that same key to the new `MISTRAL_API_KEY` variable in Vercel. Do not share either key in chat or source control.
-
-Set the variables in **Vercel → Project → Settings → Environment Variables** for Production (and Preview if used), then redeploy. Keep them server-side: do not prefix them with `NEXT_PUBLIC_`. See the [Cloudflare Workers AI REST API guide](https://developers.cloudflare.com/workers-ai/get-started/rest-api/), [FLUX.1 Schnell model docs](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/), [NVIDIA Nemotron 3 Ultra API reference](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/apireference), and [Mistral chat-completions API](https://docs.mistral.ai/inference/conversations/chat-completion).
+Set the variables in **Vercel → Project → Settings → Environment Variables** for Production (and Preview if used), then redeploy. Keep them server-side: do not prefix them with `NEXT_PUBLIC_`. See the [Cloudflare Workers AI REST API guide](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) and [FLUX.1 Schnell model docs](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/).
 
 ## External tool connections
 

@@ -193,7 +193,7 @@ button, input, textarea, select { font: inherit; }
 .workspace-page { min-height: calc(100vh - 64px); padding: 22px 24px 28px; }
 .workspace-page > main { min-height: calc(100dvh - 64px); }
 .workspace-page-chat { padding: 0; }
-.workspace-page-chat > main { min-height: calc(100dvh - 64px); }
+.workspace-page-chat > main { height: calc(100dvh - 64px); min-height: 0; }
 
 .workspace-sidebar-backdrop,
 .workspace-command-backdrop {
@@ -310,7 +310,7 @@ button, input, textarea, select { font: inherit; }
   .workspace-page { min-height: calc(100vh - 60px); padding: 18px 18px 24px; }
   .workspace-page > main { min-height: calc(100dvh - 60px); }
   .workspace-page-chat { padding: 0; }
-  .workspace-page-chat > main { min-height: calc(100dvh - 60px); }
+  .workspace-page-chat > main { height: calc(100dvh - 60px); min-height: 0; }
 }
 
 @media (max-width: 600px) {
@@ -613,7 +613,7 @@ button, input, textarea, select { font: inherit; }
   display: flex;
   width: 100%;
   min-width: 0;
-  min-height: calc(100dvh - 64px);
+  min-height: 0;
   flex: 1;
   flex-direction: column;
 }
@@ -725,6 +725,7 @@ button, input, textarea, select { font: inherit; }
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: 24px 4px 16px;
   scrollbar-gutter: stable;
 }

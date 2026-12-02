@@ -22,12 +22,12 @@ function makeRequest(body: unknown) {
   });
 }
 
-describe("NVIDIA Build route", () => {
+describe("OpenRouter coding route", () => {
   const fetchMock = vi.fn<typeof fetch>();
 
   beforeEach(() => {
-    vi.stubEnv("NVIDIA_API_KEY", "test-nvidia-key");
-    vi.stubEnv("NVIDIA_BUILD_MODEL", "");
+    vi.stubEnv("OPENROUTER_API_KEY", "test-openrouter-key");
+    vi.stubEnv("OPENROUTER_CODING_MODEL", "");
     vi.stubGlobal("fetch", fetchMock);
   });
 
@@ -37,14 +37,14 @@ describe("NVIDIA Build route", () => {
     vi.restoreAllMocks();
   });
 
-  it("requires server-side NVIDIA configuration", async () => {
-    vi.stubEnv("NVIDIA_API_KEY", "");
+  it("requires server-side OpenRouter configuration", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "");
     const response = await POST(makeRequest({ messages: [{ role: "user", content: "Write a helper." }] }));
     expect(response.status).toBe(503);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("streams normalized text and sends the configured model with server credentials", async () => {
+  it("streams normalized text through OpenRouter using the free NVIDIA model by default", async () => {
     const encoder = new TextEncoder();
     const responseText = [
       `data: ${JSON.stringify({ choices: [{ delta: { content: "Use a typed helper." } }] })}\n\n`,
@@ -73,19 +73,37 @@ describe("NVIDIA Build route", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toContain("text/event-stream");
     expect(streamedText).toContain(JSON.stringify({ text: "Use a typed helper." }));
-    expect(requestBody.model).toBe("nvidia/nemotron-3-ultra-550b-a55b");
-    expect(requestBody).toMatchObject({ chat_template_kwargs: { enable_thinking: false } });
+    expect(requestBody.model).toBe("nvidia/nemotron-3-nano-30b-a3b:free");
     expect(requestBody.messages[0]?.role).toBe("system");
-    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-nvidia-key");
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://openrouter.ai/api/v1/chat/completions");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-openrouter-key");
   });
 
-  it("explains how to recover when NVIDIA has retired the selected model", async () => {
+  it("allows configuring another OpenRouter coding model", async () => {
+    vi.stubEnv("OPENROUTER_CODING_MODEL", "meta-llama/llama-3.3-70b-instruct:free");
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "Ready." } }] })}\n\n`));
+        controller.close();
+      },
+    });
+    fetchMock.mockResolvedValue(new Response(stream, {
+      status: 200,
+      headers: { "Content-Type": "text/event-stream" },
+    }));
+
+    await POST(makeRequest({ messages: [{ role: "user", content: "Hello." }] }));
+    const requestBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as { model: string };
+    expect(requestBody.model).toBe("meta-llama/llama-3.3-70b-instruct:free");
+  });
+
+  it("explains how to recover when OpenRouter rejects a model", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     fetchMock.mockResolvedValue(new Response(JSON.stringify({
-      status: 410,
-      detail: "The selected model has reached end of life.",
+      error: { message: "Model not found" },
     }), {
-      status: 410,
+      status: 404,
       headers: { "Content-Type": "application/json" },
     }));
 
@@ -95,8 +113,7 @@ describe("NVIDIA Build route", () => {
     const body = await response.json();
 
     expect(response.status).toBe(502);
-    expect(body.error).toContain("NVIDIA_BUILD_MODEL");
-    expect(body.error).toContain("redeploy");
+    expect(body.error).toContain("HTTP 404");
   });
 
   it("rejects conversations that end with an assistant message", async () => {
