@@ -45,7 +45,7 @@ Optional integrations:
 
 - `WEB_SEARCH_API_KEY`: Tavily API key
 - `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`: Cloudflare Workers AI image generation
-- `OPENROUTER_CODING_MODEL`: optional coding model override; defaults to `nvidia/nemotron-3-nano-30b-a3b:free`
+- `OPENROUTER_CODING_MODEL`: optional coding model override; defaults to `nvidia/nemotron-3-ultra-550b-a55b:free`
 - `DATABASE_URL`: PostgreSQL connection URL
 - `GITHUB_ID` and `GITHUB_SECRET`: GitHub OAuth application credentials
 - `AUTH_SECRET`: Auth.js session encryption secret
@@ -95,7 +95,7 @@ OPENROUTER_API_KEY
 WEB_SEARCH_API_KEY                 (optional; Tavily)
 CLOUDFLARE_ACCOUNT_ID              (optional; Workers AI account ID)
 CLOUDFLARE_API_TOKEN               (optional; Workers AI API token)
-OPENROUTER_CODING_MODEL            (optional; defaults to nvidia/nemotron-3-nano-30b-a3b:free)
+OPENROUTER_CODING_MODEL            (optional; defaults to nvidia/nemotron-3-ultra-550b-a55b:free)
 DATABASE_URL                       (optional; PostgreSQL)
 AUTH_SECRET                        (required for persistent Auth.js sessions)
 GITHUB_ID                          (optional; GitHub OAuth)
@@ -112,7 +112,7 @@ If GitHub sign-in is enabled, configure its callback to `https://alif-ai-web.ver
 
 For Cloudflare Workers AI, create a token with Workers AI Read and Edit permissions and copy the Cloudflare Account ID. Add both `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` to Vercel. The image route uses the `@cf/black-forest-labs/flux-1-schnell` model.
 
-For the AI Coding workspace, create an API key in OpenRouter and add it as `OPENROUTER_API_KEY` in Vercel. The workspace calls OpenRouter's OpenAI-compatible chat-completions endpoint and defaults to the free `nvidia/nemotron-3-nano-30b-a3b:free` model. Set `OPENROUTER_CODING_MODEL` to another model available to your OpenRouter account, such as `meta-llama/llama-3.3-70b-instruct:free`, if desired. The same `OPENROUTER_API_KEY` is also used by the OpenRouter provider in AI Chat. Keep it server-side; never prefix it with `NEXT_PUBLIC_` or share it in chat/source control.
+For the AI Coding workspace, create an API key in OpenRouter and add it as `OPENROUTER_API_KEY` in Vercel. The workspace calls OpenRouter's OpenAI-compatible chat-completions endpoint and defaults to the free `nvidia/nemotron-3-ultra-550b-a55b:free` model. Set `OPENROUTER_CODING_MODEL` to another currently free model available to your OpenRouter account if desired; free model availability can change. The same `OPENROUTER_API_KEY` is also used by the OpenRouter provider in AI Chat. Keep it server-side; never prefix it with `NEXT_PUBLIC_` or share it in chat/source control.
 
 Set the variables in **Vercel → Project → Settings → Environment Variables** for Production (and Preview if used), then redeploy. Keep them server-side: do not prefix them with `NEXT_PUBLIC_`. See the [Cloudflare Workers AI REST API guide](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) and [FLUX.1 Schnell model docs](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/).
 

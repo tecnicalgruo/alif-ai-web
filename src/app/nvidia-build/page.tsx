@@ -186,7 +186,7 @@ export default function NvidiaBuildPage() {
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-2">
-          <span className="rounded-lg border border-lime-300/30 bg-lime-300/[.07] px-3 py-2 text-sm text-lime-100">NVIDIA Nemotron 3 Nano · Free model via OpenRouter</span>
+          <span className="rounded-lg border border-lime-300/30 bg-lime-300/[.07] px-3 py-2 text-sm text-lime-100">NVIDIA Nemotron 3 Ultra · Free model via OpenRouter</span>
         </div>
 
         {providerStatus !== null && !selectedConfigured && <p className="mt-4 rounded-xl border border-amber-300/15 bg-amber-300/[.06] p-4 text-sm leading-6 text-amber-100">Add <code>OPENROUTER_API_KEY</code> to Vercel Environment Variables, then redeploy to enable this model.</p>}

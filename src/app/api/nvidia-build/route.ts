@@ -7,7 +7,7 @@ import {
 import { normalizeOpenAICompatibleStream } from "@/lib/ai/provider-stream";
 import { codingAssistantRequestSchema } from "@/lib/validation";
 
-const defaultModel = "nvidia/nemotron-3-nano-30b-a3b:free";
+const defaultModel = "nvidia/nemotron-3-ultra-550b-a55b:free";
 
 const streamHeaders = {
   "Content-Type": "text/event-stream; charset=utf-8",
@@ -37,6 +37,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "Provide up to 20 non-empty coding messages, ending with a user message." }, { status: 400 });
   }
 
+  const model = process.env.OPENROUTER_CODING_MODEL || defaultModel;
+
   try {
     const upstream = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
         "X-Title": "ALIF AI",
       },
       body: JSON.stringify({
-        model: process.env.OPENROUTER_CODING_MODEL || defaultModel,
+        model,
         messages: [
           {
             role: "system",
@@ -73,6 +75,11 @@ export async function POST(request: Request) {
       if (upstream.status === 403) {
         return Response.json({
           error: "OpenRouter denied this coding request. Check model access and account limits.",
+        }, { status: 502 });
+      }
+      if (upstream.status === 404) {
+        return Response.json({
+          error: `OpenRouter cannot find or route "${model}". The free model may no longer be available; set OPENROUTER_CODING_MODEL to a currently free model. The default is ${defaultModel}.`,
         }, { status: 502 });
       }
       if (upstream.status === 429 || upstream.status === 402) {

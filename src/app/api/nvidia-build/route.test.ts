@@ -44,7 +44,7 @@ describe("OpenRouter coding route", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("streams normalized text through OpenRouter using the free NVIDIA model by default", async () => {
+  it("streams normalized text through OpenRouter using the currently free NVIDIA model by default", async () => {
     const encoder = new TextEncoder();
     const responseText = [
       `data: ${JSON.stringify({ choices: [{ delta: { content: "Use a typed helper." } }] })}\n\n`,
@@ -73,7 +73,7 @@ describe("OpenRouter coding route", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toContain("text/event-stream");
     expect(streamedText).toContain(JSON.stringify({ text: "Use a typed helper." }));
-    expect(requestBody.model).toBe("nvidia/nemotron-3-nano-30b-a3b:free");
+    expect(requestBody.model).toBe("nvidia/nemotron-3-ultra-550b-a55b:free");
     expect(requestBody.messages[0]?.role).toBe("system");
     expect(fetchMock.mock.calls[0]?.[0]).toBe("https://openrouter.ai/api/v1/chat/completions");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-openrouter-key");
@@ -113,7 +113,8 @@ describe("OpenRouter coding route", () => {
     const body = await response.json();
 
     expect(response.status).toBe(502);
-    expect(body.error).toContain("HTTP 404");
+    expect(body.error).toContain("OPENROUTER_CODING_MODEL");
+    expect(body.error).toContain("nvidia/nemotron-3-ultra-550b-a55b:free");
   });
 
   it("rejects conversations that end with an assistant message", async () => {
