@@ -9,6 +9,8 @@ const navigation = [
   { label: "AI Chat", href: "/chat", mark: "C" },
   { label: "History", href: "/history", mark: "H" },
   { label: "Agent", href: "/agent", mark: "A" },
+  { label: "Text to Image", href: "/text-to-image", mark: "I" },
+  { label: "NVIDIA Build", href: "/nvidia-build", mark: "N" },
   { label: "Plugins", href: "/plugins", mark: "P" },
   { label: "Files", href: "/files", mark: "F" },
   { label: "Memory", href: "/memory", mark: "M" },

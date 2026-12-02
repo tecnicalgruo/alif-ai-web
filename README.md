@@ -5,6 +5,8 @@ ALIF AI is a responsive multi-model AI assistant built with Next.js App Router, 
 ## Features
 
 - Dark responsive dashboard and Bengali/English chat UI
+- Cloudflare Workers AI text-to-image generation using FLUX.1 Schnell
+- NVIDIA Build coding workspace with streamed Qwen3-Coder responses
 - Clickable Gemini, Grok, and OpenRouter cards that open chat with distinct provider artwork
 - Mobile-friendly navigation and chat controls with horizontally scrollable, color-styled code blocks
 - Copyable, touch-scrollable code blocks with isolated HTML previews that disable scripts and external requests
@@ -42,6 +44,9 @@ Configure at least one model provider for chat:
 Optional integrations:
 
 - `WEB_SEARCH_API_KEY`: Tavily API key
+- `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`: Cloudflare Workers AI image generation
+- `NVIDIA_API_KEY`: NVIDIA Build coding assistant
+- `NVIDIA_BUILD_MODEL`: optional NVIDIA model override; defaults to `qwen/qwen3-coder-480b-a35b-instruct`
 - `DATABASE_URL`: PostgreSQL connection URL
 - `GITHUB_ID` and `GITHUB_SECRET`: GitHub OAuth application credentials
 - `AUTH_SECRET`: Auth.js session encryption secret
@@ -89,6 +94,10 @@ GEMINI_API_KEY
 XAI_API_KEY
 OPENROUTER_API_KEY
 WEB_SEARCH_API_KEY                 (optional; Tavily)
+CLOUDFLARE_ACCOUNT_ID              (optional; Workers AI account ID)
+CLOUDFLARE_API_TOKEN               (optional; Workers AI API token)
+NVIDIA_API_KEY                     (optional; NVIDIA Build API key)
+NVIDIA_BUILD_MODEL                 (optional; defaults to qwen/qwen3-coder-480b-a35b-instruct)
 DATABASE_URL                       (optional; PostgreSQL)
 AUTH_SECRET                        (required for persistent Auth.js sessions)
 GITHUB_ID                          (optional; GitHub OAuth)
@@ -100,6 +109,14 @@ GOOGLE_CLIENT_SECRET                  (required for Gmail OAuth)
 ```
 
 If GitHub sign-in is enabled, configure its callback to `https://alif-ai-web.vercel.app/api/auth/callback/github`. For Gmail, configure `https://alif-ai-web.vercel.app/api/integrations/gmail/callback` in the Google OAuth client. Never paste secrets into chat or source control. Run migrations before enabling `DATABASE_URL` in Production; database-backed routes return an explicit service error until migrations are applied.
+
+### Text-to-image and NVIDIA Build
+
+For Cloudflare Workers AI, create a token with Workers AI Read and Edit permissions and copy the Cloudflare Account ID. Add both `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` to Vercel. The image route uses the `@cf/black-forest-labs/flux-1-schnell` model.
+
+For the coding workspace, create an API key from NVIDIA Build and add it as `NVIDIA_API_KEY`. The default model is `qwen/qwen3-coder-480b-a35b-instruct`; optionally set `NVIDIA_BUILD_MODEL` to another model available to that key. These features remain disabled until their server-side variables are set.
+
+Set the variables in **Vercel → Project → Settings → Environment Variables** for Production (and Preview if used), then redeploy. Keep them server-side: do not prefix them with `NEXT_PUBLIC_`. See the [Cloudflare Workers AI REST API guide](https://developers.cloudflare.com/workers-ai/get-started/rest-api/), [FLUX.1 Schnell model docs](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/), and [NVIDIA Qwen3-Coder model page](https://build.nvidia.com/qwen/qwen3-coder-480b-a35b-instruct).
 
 ## External tool connections
 

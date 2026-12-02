@@ -11,6 +11,19 @@ export const chatRequestSchema = z.object({
   language: z.enum(["en", "bn"]).default("en"),
 });
 
+export const textToImageRequestSchema = z.object({
+  prompt: z.string().trim().min(1).max(2048),
+});
+
+export const nvidiaBuildRequestSchema = z.object({
+  messages: z.array(z.object({
+    role: z.enum(["user", "assistant"]),
+    content: z.string().trim().min(1).max(12000),
+  })).min(1).max(20).refine((messages) => messages[messages.length - 1]?.role === "user", {
+    message: "The last message must be from the user.",
+  }),
+});
+
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
 
 export const conversationSaveSchema = z.object({

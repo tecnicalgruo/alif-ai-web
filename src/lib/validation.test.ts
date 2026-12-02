@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { agentRequestSchema, chatRequestSchema, conversationSaveSchema } from "./validation";
+import {
+  agentRequestSchema,
+  chatRequestSchema,
+  conversationSaveSchema,
+  nvidiaBuildRequestSchema,
+  textToImageRequestSchema,
+} from "./validation";
 
 describe("chat validation", () => {
   it("accepts a valid Bengali chat request", () => {
@@ -38,6 +44,28 @@ describe("chat validation", () => {
     expect(agentRequestSchema.safeParse({
       objective: "Find current weather",
       approvedTools: ["execute_code"],
+    }).success).toBe(false);
+  });
+
+  it("bounds image prompts and accepts trimmed text", () => {
+    expect(textToImageRequestSchema.parse({ prompt: "  mountain lake  " })).toEqual({ prompt: "mountain lake" });
+    expect(textToImageRequestSchema.safeParse({ prompt: " " }).success).toBe(false);
+    expect(textToImageRequestSchema.safeParse({ prompt: "x".repeat(2049) }).success).toBe(false);
+  });
+
+  it("requires a bounded NVIDIA conversation ending with a user message", () => {
+    expect(nvidiaBuildRequestSchema.safeParse({
+      messages: [
+        { role: "user", content: "Write a TypeScript helper." },
+        { role: "assistant", content: "What should it do?" },
+        { role: "user", content: "Parse a date safely." },
+      ],
+    }).success).toBe(true);
+    expect(nvidiaBuildRequestSchema.safeParse({
+      messages: [{ role: "assistant", content: "Only an assistant message." }],
+    }).success).toBe(false);
+    expect(nvidiaBuildRequestSchema.safeParse({
+      messages: [{ role: "user", content: "x".repeat(12001) }],
     }).success).toBe(false);
   });
 });

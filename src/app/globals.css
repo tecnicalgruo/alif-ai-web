@@ -41,6 +41,8 @@ button, input, textarea, select { font: inherit; }
   display: flex;
   width: 264px;
   flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-right: 1px solid var(--workspace-border);
   background: rgba(11, 13, 17, .96);
   padding: 18px 14px 14px;
@@ -247,6 +249,26 @@ button, input, textarea, select { font: inherit; }
   box-shadow: 0 24px 70px rgba(111, 49, 132, .14), 0 20px 60px rgba(0, 0, 0, .23);
 }
 .dashboard-agent-card:hover { border-color: rgba(220, 160, 238, .62); }
+.nvidia-build-markdown > :first-child { margin-top: 0; }
+.nvidia-build-markdown > :last-child { margin-bottom: 0; }
+.nvidia-build-markdown p { margin: 12px 0; }
+.nvidia-build-markdown h1,
+.nvidia-build-markdown h2,
+.nvidia-build-markdown h3 { margin: 22px 0 10px; color: #f1f5f9; font-weight: 600; line-height: 1.35; }
+.nvidia-build-markdown h1 { font-size: 1.45rem; }
+.nvidia-build-markdown h2 { font-size: 1.25rem; }
+.nvidia-build-markdown h3 { font-size: 1.05rem; }
+.nvidia-build-markdown ul,
+.nvidia-build-markdown ol { margin: 12px 0; padding-left: 24px; }
+.nvidia-build-markdown ul { list-style: disc; }
+.nvidia-build-markdown ol { list-style: decimal; }
+.nvidia-build-markdown li { margin: 4px 0; padding-left: 3px; }
+.nvidia-build-markdown blockquote { margin: 12px 0; border-left: 2px solid rgba(163, 230, 53, .45); padding-left: 14px; color: #aeb8c7; }
+.nvidia-build-markdown a { color: #bef264; text-decoration: underline; text-underline-offset: 3px; }
+.nvidia-build-markdown table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.nvidia-build-markdown th,
+.nvidia-build-markdown td { border: 1px solid rgba(255, 255, 255, .1); padding: 7px 10px; text-align: left; }
+.nvidia-build-markdown th { background: rgba(255, 255, 255, .04); color: #f1f5f9; }
 .workspace-shell[data-theme="light"] .dashboard-quick-prompt { border-color: rgba(15, 23, 42, .13); background: #fff; }
 .workspace-shell[data-theme="light"] .dashboard-prompt-input,
 .workspace-shell[data-theme="light"] .dashboard-provider-select select { color: #182033; }
@@ -259,6 +281,18 @@ button, input, textarea, select { font: inherit; }
 .workspace-shell[data-theme="light"] .chat-topbar p:first-child,
 .workspace-shell[data-theme="light"] .chat-message-author { color: #253149; }
 .workspace-shell[data-theme="light"] .chat-message-content { color: #39465d; }
+.workspace-shell[data-theme="light"] .nvidia-build-markdown h1,
+.workspace-shell[data-theme="light"] .nvidia-build-markdown h2,
+.workspace-shell[data-theme="light"] .nvidia-build-markdown h3 { color: #182033; }
+.workspace-shell[data-theme="light"] .generation-workspace { background-color: #f1f4f9 !important; color: #182033 !important; }
+.workspace-shell[data-theme="light"] .generation-panel { border-color: rgba(15, 23, 42, .13); background-color: #fff !important; }
+.workspace-shell[data-theme="light"] .generation-workspace .text-white { color: #182033 !important; }
+.workspace-shell[data-theme="light"] .generation-workspace .text-slate-200,
+.workspace-shell[data-theme="light"] .generation-workspace .text-slate-300,
+.workspace-shell[data-theme="light"] .generation-workspace .text-slate-400 { color: #596579 !important; }
+.workspace-shell[data-theme="light"] .generation-textarea { border-color: rgba(15, 23, 42, .15); background-color: #f8fafc !important; color: #182033 !important; }
+.workspace-shell[data-theme="light"] .generation-textarea::placeholder { color: #7b8494; }
+.workspace-shell[data-theme="light"] .nvidia-user-message { background: #e8eef8 !important; color: #263248 !important; }
 
 @media (max-width: 1023px) {
   .workspace-sidebar { width: min(290px, calc(100vw - 48px)); transform: translateX(-105%); box-shadow: 22px 0 70px rgba(0, 0, 0, .3); }

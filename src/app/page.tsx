@@ -12,9 +12,10 @@ const providers = [
 
 type ProviderConfiguration = { id: string; name: string; model: string; configured: boolean };
 type DashboardMode = "chat" | "agent";
+type GenerationStatus = { textToImage: boolean; nvidiaBuild: boolean };
 
-type ArtworkVariant = "gemini" | "grok" | "openrouter" | "assistant" | "agent";
-type IconVariant = "alif" | "gemini" | "grok" | "openrouter" | "assistant" | "agent";
+type ArtworkVariant = "gemini" | "grok" | "openrouter" | "assistant" | "agent" | "image" | "nvidia";
+type IconVariant = "alif" | "gemini" | "grok" | "openrouter" | "assistant" | "agent" | "image" | "nvidia";
 
 function BrandIcon({ kind, className = "" }: { kind: IconVariant; className?: string }) {
   return (
@@ -24,6 +25,8 @@ function BrandIcon({ kind, className = "" }: { kind: IconVariant; className?: st
       {kind === "grok" && <path d="m7 7 18 18M25 7 7 25M21.5 7H25v3.5M7 21.5V25h3.5M10.5 7H7v3.5M25 21.5V25h-3.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
       {kind === "openrouter" && <><circle cx="10" cy="10" r="4" stroke="currentColor" strokeWidth="2.2" /><circle cx="22" cy="22" r="4" stroke="currentColor" strokeWidth="2.2" /><path d="M13 13c4.5 0 6 1.5 6 6M19 13h5v-5M13 19H8v5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></>}
       {kind === "agent" && <><path d="m16 3 10 5.8v14.4L16 29 6 23.2V8.8L16 3Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><circle cx="16" cy="16" r="3" fill="currentColor" /><path d="M16 6.5v6M24 11l-5.2 3M24 21l-5.2-3M8 21l5.2-3M8 11l5.2 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></>}
+      {kind === "image" && <><rect x="4" y="4" width="24" height="24" rx="5" stroke="currentColor" strokeWidth="2" /><circle cx="21" cy="11" r="2.5" fill="currentColor" /><path d="m6 24 7-8 5 5 3-3 5 6" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></>}
+      {kind === "nvidia" && <><path d="M3 16c3.5-5.3 7.8-8 13-8s9.5 2.7 13 8c-3.5 5.3-7.8 8-13 8S6.5 21.3 3 16Z" stroke="currentColor" strokeWidth="2" /><path d="M8 16c2.2-2.8 4.8-4.2 8-4.2s5.8 1.4 8 4.2c-2.2 2.8-4.8 4.2-8 4.2S10.2 18.8 8 16Z" stroke="currentColor" strokeWidth="2" /><circle cx="16" cy="16" r="2.3" fill="currentColor" /></>}
     </svg>
   );
 }
@@ -35,11 +38,11 @@ function CardArtwork({ variant }: { variant: ArtworkVariant }) {
     <svg aria-hidden="true" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={variant === "gemini" || variant === "assistant" ? "#18335f" : variant === "grok" || variant === "agent" ? "#382344" : "#1d3836"} />
+          <stop offset="0" stopColor={variant === "gemini" || variant === "assistant" ? "#18335f" : variant === "grok" || variant === "agent" ? "#382344" : variant === "image" ? "#173746" : variant === "nvidia" ? "#203c28" : "#1d3836"} />
           <stop offset="1" stopColor="#0d1119" />
         </linearGradient>
         <radialGradient id={`${gradientId}-glow`}>
-          <stop stopColor={variant === "gemini" || variant === "assistant" ? "#628cff" : variant === "grok" || variant === "agent" ? "#c47bd9" : "#69d5b5"} stopOpacity=".72" />
+          <stop stopColor={variant === "gemini" || variant === "assistant" ? "#628cff" : variant === "grok" || variant === "agent" ? "#c47bd9" : variant === "image" ? "#4ab8d4" : variant === "nvidia" ? "#76b900" : "#69d5b5"} stopOpacity=".72" />
           <stop offset="1" stopColor="#182033" stopOpacity="0" />
         </radialGradient>
       </defs>
@@ -76,6 +79,18 @@ function CardArtwork({ variant }: { variant: ArtworkVariant }) {
         <circle cx="472" cy="171" r="12" fill="#e9c8ff" fillOpacity=".66" />
         <path d="M389 123h-40V93h-36m202 0h35v-31h43m-122 205h-1v34h-53m119-74h46v31h34" stroke="#d9b7e9" strokeOpacity=".32" strokeWidth="1.5" />
         <circle cx="313" cy="93" r="4" fill="#edceff" fillOpacity=".65" /><circle cx="593" cy="62" r="4" fill="#edceff" fillOpacity=".65" />
+      </>}
+      {variant === "image" && <>
+        <rect x="389" y="77" width="172" height="172" rx="27" fill="#62c6df" fillOpacity=".09" stroke="#8be7f8" strokeOpacity=".4" strokeWidth="2" />
+        <circle cx="514" cy="124" r="15" fill="#b3f3ff" fillOpacity=".68" />
+        <path d="m407 219 48-54 32 34 21-23 42 43H407Z" fill="#8be7f8" fillOpacity=".35" />
+        <path d="M365 111h-35m231 163h40m-217-9-24 24" stroke="#8be7f8" strokeOpacity=".42" strokeWidth="2" />
+      </>}
+      {variant === "nvidia" && <>
+        <path d="M376 169c37-47 78-70 124-70 42 0 77 19 111 57-31 45-70 69-116 69-45 0-84-20-119-56Z" fill="#76b900" fillOpacity=".12" stroke="#a2e34a" strokeOpacity=".48" strokeWidth="2" />
+        <path d="M398 169c29-32 61-48 96-48 31 0 57 13 83 39-25 31-54 48-88 48-34 0-64-14-91-39Z" stroke="#b2ec69" strokeOpacity=".58" strokeWidth="2" />
+        <circle cx="492" cy="169" r="19" fill="#76b900" fillOpacity=".46" /><circle cx="492" cy="169" r="8" fill="#d2ff92" fillOpacity=".8" />
+        <path d="M361 112h-31m258 123h37m-91-111 24-23" stroke="#a2e34a" strokeOpacity=".42" strokeWidth="2" />
       </>}
     </svg>
   );
@@ -120,15 +135,17 @@ function WorkspaceCard({
   description,
   action,
   tint,
+  status,
 }: {
   href: string;
-  variant: "assistant" | "agent";
-  icon: "assistant" | "agent";
+  variant: "assistant" | "agent" | "image" | "nvidia";
+  icon: "assistant" | "agent" | "image" | "nvidia";
   label: string;
   title: string;
   description: string;
   action: string;
   tint: string;
+  status?: boolean | null | "unavailable";
 }) {
   return (
     <Link href={href} className={`dashboard-workspace-card group relative min-h-[240px] overflow-hidden rounded-[24px] border border-white/[.08] bg-[#0e1118] p-6 shadow-[0_20px_60px_rgba(0,0,0,.23)] transition duration-300 hover:-translate-y-1 hover:border-white/[.18] sm:min-h-[260px] sm:p-8 ${variant === "agent" ? "dashboard-agent-card" : ""}`}>
@@ -145,10 +162,16 @@ function WorkspaceCard({
         <div className="max-w-md">
           <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-[28px]">{title}</h2>
           <p className="mt-2 max-w-sm text-sm leading-6 text-slate-300/80">{description}</p>
-          <span className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-white/90">
-            {action}
-            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4 transition-transform group-hover:translate-x-1"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </span>
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="inline-flex items-center gap-2 text-sm font-medium text-white/90">
+              {action}
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4 transition-transform group-hover:translate-x-1"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </span>
+            {status !== undefined && <span className={`inline-flex items-center gap-1.5 text-[10px] ${status === true ? "text-emerald-200" : status === false ? "text-amber-200" : "text-slate-300"}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${status === true ? "bg-emerald-400" : status === false ? "bg-amber-400" : "bg-slate-400"}`} />
+              {status === true ? "Connected" : status === false ? "Setup required" : status === null ? "Checking status" : "Status unavailable"}
+            </span>}
+          </div>
         </div>
       </div>
     </Link>
@@ -160,6 +183,8 @@ export default function Home() {
   const [providerStatus, setProviderStatus] = useState<ProviderConfiguration[]>([]);
   const [providerStatusLoaded, setProviderStatusLoaded] = useState(false);
   const [providerStatusError, setProviderStatusError] = useState("");
+  const [generationStatus, setGenerationStatus] = useState<GenerationStatus | null>(null);
+  const [generationStatusUnavailable, setGenerationStatusUnavailable] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState<(typeof providers)[number]["id"]>("openrouter");
   const [mode, setMode] = useState<DashboardMode>("chat");
   const [prompt, setPrompt] = useState("");
@@ -180,6 +205,25 @@ export default function Home() {
           setProviderStatusError(error instanceof Error ? error.message : "Could not load provider status.");
           setProviderStatusLoaded(true);
         }
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/generation/status")
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? "Could not load generation service status.");
+        if (active) {
+          setGenerationStatus({
+            textToImage: Boolean(data.textToImage),
+            nvidiaBuild: Boolean(data.nvidiaBuild),
+          });
+        }
+      })
+      .catch(() => {
+        if (active) setGenerationStatusUnavailable(true);
       });
     return () => { active = false; };
   }, []);
@@ -267,6 +311,28 @@ export default function Home() {
               description="Give the agent an objective. Review its plan and explicitly approve the tools it can use."
               action="Open Agent Workspace"
               tint="text-violet-200"
+            />
+            <WorkspaceCard
+              href="/text-to-image"
+              variant="image"
+              icon="image"
+              label="CLOUDFLARE WORKERS AI"
+              title="Text to Image"
+              description="Turn a written prompt into an image with Cloudflare Workers AI."
+              action="Create an image"
+              tint="text-cyan-200"
+              status={generationStatusUnavailable ? "unavailable" : generationStatus?.textToImage ?? null}
+            />
+            <WorkspaceCard
+              href="/nvidia-build"
+              variant="nvidia"
+              icon="nvidia"
+              label="NVIDIA BUILD · CODE"
+              title="AI Coding Workspace"
+              description="Plan, write, debug, and understand code with NVIDIA Build."
+              action="Open coding workspace"
+              tint="text-lime-200"
+              status={generationStatusUnavailable ? "unavailable" : generationStatus?.nvidiaBuild ?? null}
             />
           </div>
         </section>
