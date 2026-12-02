@@ -167,7 +167,7 @@ export default function NvidiaBuildPage() {
         <Link href="/" className="text-sm text-slate-400 transition hover:text-white">← Your workspace</Link>
         <div className="mt-7 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-[10px] font-semibold tracking-[.18em] text-lime-300">NVIDIA BUILD · QWEN3 CODER</p>
+            <p className="text-[10px] font-semibold tracking-[.18em] text-lime-300">NVIDIA BUILD · NEMOTRON 3 ULTRA</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">AI Coding Workspace</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">Ask for code, debugging help, refactors, or explanations. Responses stream from NVIDIA Build; code is displayed for review and is never executed here.</p>
           </div>

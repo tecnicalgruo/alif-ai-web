@@ -73,9 +73,30 @@ describe("NVIDIA Build route", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toContain("text/event-stream");
     expect(streamedText).toContain(JSON.stringify({ text: "Use a typed helper." }));
-    expect(requestBody.model).toBe("qwen/qwen3-coder-480b-a35b-instruct");
+    expect(requestBody.model).toBe("nvidia/nemotron-3-ultra-550b-a55b");
+    expect(requestBody).toMatchObject({ chat_template_kwargs: { enable_thinking: false } });
     expect(requestBody.messages[0]?.role).toBe("system");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-nvidia-key");
+  });
+
+  it("explains how to recover when NVIDIA has retired the selected model", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({
+      status: 410,
+      detail: "The selected model has reached end of life.",
+    }), {
+      status: 410,
+      headers: { "Content-Type": "application/json" },
+    }));
+
+    const response = await POST(makeRequest({
+      messages: [{ role: "user", content: "Write a typed helper." }],
+    }));
+    const body = await response.json();
+
+    expect(response.status).toBe(502);
+    expect(body.error).toContain("NVIDIA_BUILD_MODEL");
+    expect(body.error).toContain("redeploy");
   });
 
   it("rejects conversations that end with an assistant message", async () => {

@@ -7,7 +7,7 @@ import {
 } from "@/lib/security/rate-limit";
 import { nvidiaBuildRequestSchema } from "@/lib/validation";
 
-const defaultModel = "qwen/qwen3-coder-480b-a35b-instruct";
+const defaultModel = "nvidia/nemotron-3-ultra-550b-a55b";
 const providerChunkSchema = z.object({
   choices: z.array(z.object({
     delta: z.object({
@@ -125,6 +125,7 @@ export async function POST(request: Request) {
         ],
         stream: true,
         max_tokens: 4096,
+        chat_template_kwargs: { enable_thinking: false },
       }),
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(50_000)]),
     });
@@ -132,6 +133,11 @@ export async function POST(request: Request) {
     if (!upstream.ok) {
       const detail = (await upstream.text()).slice(0, 500);
       console.error(`NVIDIA Build request failed (${upstream.status}): ${detail}`);
+      if (upstream.status === 410) {
+        return Response.json({
+          error: "The configured NVIDIA model is no longer available. Set NVIDIA_BUILD_MODEL to a current NVIDIA Build model, then redeploy.",
+        }, { status: 502 });
+      }
       return Response.json({ error: `NVIDIA Build could not complete the request (HTTP ${upstream.status}).` }, { status: 502 });
     }
     if (!upstream.body) {
