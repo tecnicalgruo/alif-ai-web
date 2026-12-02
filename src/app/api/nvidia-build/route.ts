@@ -1,88 +1,19 @@
-import { z } from "zod";
 import {
   consumeDistributedRateLimit,
   rateLimitHeaders,
   rateLimitResponse,
   rateLimitUnavailableResponse,
 } from "@/lib/security/rate-limit";
-import { nvidiaBuildRequestSchema } from "@/lib/validation";
+import { normalizeOpenAICompatibleStream } from "@/lib/ai/provider-stream";
+import { codingAssistantRequestSchema } from "@/lib/validation";
 
 const defaultModel = "nvidia/nemotron-3-ultra-550b-a55b";
-const providerChunkSchema = z.object({
-  choices: z.array(z.object({
-    delta: z.object({
-      content: z.union([
-        z.string(),
-        z.array(z.object({ text: z.string().optional() })),
-        z.null(),
-      ]).optional(),
-    }).optional(),
-  })).optional(),
-  error: z.union([z.string(), z.object({ message: z.string().optional() })]).optional(),
-});
 
 const streamHeaders = {
   "Content-Type": "text/event-stream; charset=utf-8",
   "Cache-Control": "no-cache, no-transform",
   "X-Accel-Buffering": "no",
 };
-
-function createTextStream(body: ReadableStream<Uint8Array>) {
-  const decoder = new TextDecoder();
-  const encoder = new TextEncoder();
-  let buffer = "";
-  let failed = false;
-
-  function emitLine(line: string, controller: TransformStreamDefaultController<Uint8Array>) {
-    if (failed || !line.startsWith("data:")) return;
-    const data = line.slice(5).trim();
-    if (!data || data === "[DONE]") return;
-
-    let json: unknown;
-    try {
-      json = JSON.parse(data);
-    } catch {
-      failed = true;
-      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: "NVIDIA Build returned an unreadable response." })}\n\n`));
-      return;
-    }
-
-    const parsed = providerChunkSchema.safeParse(json);
-    if (!parsed.success) {
-      failed = true;
-      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: "NVIDIA Build returned an unexpected response." })}\n\n`));
-      return;
-    }
-
-    if (parsed.data.error) {
-      failed = true;
-      const message = typeof parsed.data.error === "string" ? parsed.data.error : parsed.data.error.message;
-      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: message || "NVIDIA Build returned an error." })}\n\n`));
-      return;
-    }
-
-    const content = parsed.data.choices?.[0]?.delta?.content;
-    const text = typeof content === "string"
-      ? content
-      : Array.isArray(content) ? content.map((part) => part.text ?? "").join("") : "";
-    if (text) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text })}\n\n`));
-  }
-
-  const transform = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      buffer += decoder.decode(chunk, { stream: true });
-      const lines = buffer.split(/\r?\n/);
-      buffer = lines.pop() ?? "";
-      for (const line of lines) emitLine(line, controller);
-    },
-    flush(controller) {
-      buffer += decoder.decode();
-      if (buffer.trim()) emitLine(buffer, controller);
-    },
-  });
-
-  return body.pipeThrough(transform);
-}
 
 export async function POST(request: Request) {
   const apiKey = process.env.NVIDIA_API_KEY;
@@ -101,7 +32,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON request." }, { status: 400 });
   }
 
-  const parsed = nvidiaBuildRequestSchema.safeParse(body);
+  const parsed = codingAssistantRequestSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json({ error: "Provide up to 20 non-empty coding messages, ending with a user message." }, { status: 400 });
   }
@@ -133,6 +64,11 @@ export async function POST(request: Request) {
     if (!upstream.ok) {
       const detail = (await upstream.text()).slice(0, 500);
       console.error(`NVIDIA Build request failed (${upstream.status}): ${detail}`);
+      if (upstream.status === 401 || upstream.status === 403) {
+        return Response.json({
+          error: "NVIDIA rejected this API key. Use a valid NVIDIA Build key in NVIDIA_API_KEY; Mistral keys belong in MISTRAL_API_KEY.",
+        }, { status: 502 });
+      }
       if (upstream.status === 410) {
         return Response.json({
           error: "The configured NVIDIA model is no longer available. Set NVIDIA_BUILD_MODEL to a current NVIDIA Build model, then redeploy.",
@@ -145,7 +81,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "NVIDIA Build returned no response stream." }, { status: 502 });
     }
 
-    return new Response(createTextStream(upstream.body), {
+    return new Response(normalizeOpenAICompatibleStream(upstream.body, "NVIDIA Build"), {
       headers: { ...streamHeaders, ...rateLimitHeaders(rateLimit.distributed, rateLimit.degraded) },
     });
   } catch (error) {

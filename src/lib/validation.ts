@@ -15,7 +15,7 @@ export const textToImageRequestSchema = z.object({
   prompt: z.string().trim().min(1).max(2048),
 });
 
-export const nvidiaBuildRequestSchema = z.object({
+export const codingAssistantRequestSchema = z.object({
   messages: z.array(z.object({
     role: z.enum(["user", "assistant"]),
     content: z.string().trim().min(1).max(12000),
